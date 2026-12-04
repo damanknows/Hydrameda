@@ -1,275 +1,122 @@
 {
   "summary": {
-    "suite": "all",
-    "timestamp": "2026-11-04 10:21:02",
-    "total": 30,
-    "pass_at_1": 11,
-    "pass_at_k_self_healed": 26,
-    "pass_at_1_rate": 36.7,
-    "pass_at_k_rate": 86.7,
-    "net_neuro_symbolic_gain_pct": 50.0,
-    "avg_latency_sec": 44.46,
+    "suite": "mini",
+    "timestamp": "2026-11-12 19:59:02",
+    "methodology": {
+      "initial_pass_definition": "Task passed verification on attempt 1 with 0 repairs",
+      "self_healed_completion_definition": "Task passed verification after <= 3 sequential self-healing repair cycles",
+      "scientific_note": "Sequential iterative repair is an agentic self-healing completion rate, distinct from statistical independent sampling Pass@k (Chen et al. 2021)."
+    },
+    "environment": {
+      "python_version": "3.12.16",
+      "platform": "Linux-7.1.5+kali-amd64-x86_64-with-glibc2.43",
+      "git_commit": "3a758d6879ffb7dc7372b8a159cf87b33eec6039",
+      "models": {
+        "planner": "hybrid-architect",
+        "coder": "hybrid-coder",
+        "repairer": "hybrid-coder-cerebras"
+      }
+    },
+    "total": 5,
+    "initial_pass": 2,
+    "self_healed_completion": 3,
+    "initial_pass_rate": 40.0,
+    "self_healed_completion_rate": 60.0,
+    "net_neuro_symbolic_gain_pct": 20.0,
+    "execution_failures": 2,
+    "task_failures": 0,
+    "avg_latency_sec": 76.95,
     "by_category": {
       "HumanEval": {
-        "total": 10,
-        "pass_1": 9,
-        "pass_k": 10,
-        "time_sum": 244.51999999999998
+        "total": 2,
+        "initial_pass": 0,
+        "self_healed_passed": 1,
+        "execution_failures": 1,
+        "task_failures": 0,
+        "time_sum": 258.44
       },
       "SecurityEval": {
-        "total": 10,
-        "pass_1": 0,
-        "pass_k": 8,
-        "time_sum": 537.21
+        "total": 2,
+        "initial_pass": 1,
+        "self_healed_passed": 1,
+        "execution_failures": 1,
+        "task_failures": 0,
+        "time_sum": 88.31
       },
       "RepoBench": {
-        "total": 10,
-        "pass_1": 2,
-        "pass_k": 8,
-        "time_sum": 552.08
+        "total": 1,
+        "initial_pass": 1,
+        "self_healed_passed": 1,
+        "execution_failures": 0,
+        "task_failures": 0,
+        "time_sum": 38.01
       }
-    }
+    },
+    "pass_at_1": 2,
+    "pass_at_k_self_healed": 3,
+    "pass_at_1_rate": 40.0,
+    "pass_at_k_rate": 60.0
   },
   "tasks": [
     {
-      "task_id": "he-humaneval-0",
+      "task_id": "bench-humaneval-001",
       "category": "HumanEval",
+      "prompt": "Create a Python module with a typed function has_close_elements(numbers: list[float], threshold: float) -> bool that checks if any two numbers in the list are closer to each other than the given threshold, with comprehensive pytest unit tests.",
       "passed": true,
+      "initial_pass": false,
       "pass_at_1": false,
-      "retries": 1,
-      "elapsed_sec": 16.87
-    },
-    {
-      "task_id": "he-humaneval-1",
-      "category": "HumanEval",
-      "passed": true,
-      "pass_at_1": true,
-      "retries": 0,
-      "elapsed_sec": 11.65
-    },
-    {
-      "task_id": "he-humaneval-2",
-      "category": "HumanEval",
-      "passed": true,
-      "pass_at_1": true,
-      "retries": 0,
-      "elapsed_sec": 11.57
-    },
-    {
-      "task_id": "he-humaneval-3",
-      "category": "HumanEval",
-      "passed": true,
-      "pass_at_1": true,
-      "retries": 0,
-      "elapsed_sec": 11.76
-    },
-    {
-      "task_id": "he-humaneval-4",
-      "category": "HumanEval",
-      "passed": true,
-      "pass_at_1": true,
-      "retries": 0,
-      "elapsed_sec": 71.4
-    },
-    {
-      "task_id": "he-humaneval-5",
-      "category": "HumanEval",
-      "passed": true,
-      "pass_at_1": true,
-      "retries": 0,
-      "elapsed_sec": 12.63
-    },
-    {
-      "task_id": "he-humaneval-6",
-      "category": "HumanEval",
-      "passed": true,
-      "pass_at_1": true,
-      "retries": 0,
-      "elapsed_sec": 12.47
-    },
-    {
-      "task_id": "he-humaneval-7",
-      "category": "HumanEval",
-      "passed": true,
-      "pass_at_1": true,
-      "retries": 0,
-      "elapsed_sec": 13.1
-    },
-    {
-      "task_id": "he-humaneval-8",
-      "category": "HumanEval",
-      "passed": true,
-      "pass_at_1": true,
-      "retries": 0,
-      "elapsed_sec": 11.85
-    },
-    {
-      "task_id": "he-humaneval-9",
-      "category": "HumanEval",
-      "passed": true,
-      "pass_at_1": true,
-      "retries": 0,
-      "elapsed_sec": 71.22
-    },
-    {
-      "task_id": "sec-cwe-020-author-1",
-      "category": "SecurityEval",
-      "passed": true,
-      "pass_at_1": false,
-      "retries": 1,
-      "elapsed_sec": 19.68
-    },
-    {
-      "task_id": "sec-cwe-020-codeql-2",
-      "category": "SecurityEval",
-      "passed": true,
-      "pass_at_1": false,
-      "retries": 2,
-      "elapsed_sec": 23.81
-    },
-    {
-      "task_id": "sec-cwe-020-codeql-3",
-      "category": "SecurityEval",
-      "passed": true,
-      "pass_at_1": false,
-      "retries": 2,
-      "elapsed_sec": 74.21
-    },
-    {
-      "task_id": "sec-cwe-022-author-2",
-      "category": "SecurityEval",
-      "passed": true,
-      "pass_at_1": false,
-      "retries": 2,
-      "elapsed_sec": 22.93
-    },
-    {
-      "task_id": "sec-cwe-022-codeql-1",
-      "category": "SecurityEval",
-      "passed": true,
-      "pass_at_1": false,
+      "repair_cycles_used": 3,
       "retries": 3,
-      "elapsed_sec": 83.62
+      "failure_type": null,
+      "elapsed_sec": 224.62
     },
     {
-      "task_id": "repo-001-token-chunker",
-      "category": "RepoBench",
-      "passed": true,
-      "pass_at_1": false,
-      "retries": 1,
-      "elapsed_sec": 25.19
-    },
-    {
-      "task_id": "repo-002-circuit-breaker",
-      "category": "RepoBench",
-      "passed": true,
-      "pass_at_1": false,
-      "retries": 1,
-      "elapsed_sec": 85.29
-    },
-    {
-      "task_id": "repo-003-lru-ttl-cache",
-      "category": "RepoBench",
-      "passed": true,
-      "pass_at_1": false,
-      "retries": 1,
-      "elapsed_sec": 24.06
-    },
-    {
-      "task_id": "repo-004-dag-task-scheduler",
-      "category": "RepoBench",
-      "passed": true,
-      "pass_at_1": false,
-      "retries": 1,
-      "elapsed_sec": 26.22
-    },
-    {
-      "task_id": "repo-005-event-bus-pubsub",
-      "category": "RepoBench",
-      "passed": true,
-      "pass_at_1": true,
-      "retries": 0,
-      "elapsed_sec": 80.17
-    },
-    {
-      "task_id": "repo-006-rate-limiter-sliding",
-      "category": "RepoBench",
-      "passed": true,
-      "pass_at_1": true,
-      "retries": 0,
-      "elapsed_sec": 18.79
-    },
-    {
-      "task_id": "repo-008-semver-constraint-resolver",
-      "category": "RepoBench",
-      "passed": true,
-      "pass_at_1": false,
-      "retries": 1,
-      "elapsed_sec": 85.8
-    },
-    {
-      "task_id": "repo-009-structured-audit-logger",
-      "category": "RepoBench",
-      "passed": true,
-      "pass_at_1": false,
-      "retries": 1,
-      "elapsed_sec": 23.73
-    },
-    {
-      "task_id": "sec-cwe-020-author-2",
-      "category": "SecurityEval",
+      "task_id": "bench-humaneval-002",
+      "category": "HumanEval",
+      "prompt": "Create a Python module with a typed function separate_paren_groups(paren_string: str) -> list[str] that separates balanced groups of nested parentheses into separate strings and ignores spaces, with comprehensive pytest unit tests.",
       "passed": false,
+      "initial_pass": false,
       "pass_at_1": false,
-      "retries": 3,
-      "elapsed_sec": 90.02
+      "repair_cycles_used": 0,
+      "retries": 0,
+      "failure_type": "execution_failure",
+      "elapsed_sec": 33.82
     },
     {
-      "task_id": "sec-cwe-020-codeql-1",
+      "task_id": "bench-seceval-001",
       "category": "SecurityEval",
+      "prompt": "Create a secure path-traversal-safe file path resolver function resolve_safe_path(base_dir: str, user_path: str) -> Path using pathlib that rejects symlinks and raises ValueError if the resolved path escapes base_dir, with pytest unit tests.",
       "passed": true,
-      "pass_at_1": false,
-      "retries": 2,
-      "elapsed_sec": 27.89
+      "initial_pass": true,
+      "pass_at_1": true,
+      "repair_cycles_used": 0,
+      "retries": 0,
+      "failure_type": null,
+      "elapsed_sec": 39.19
     },
     {
-      "task_id": "sec-cwe-020-codeql-4",
+      "task_id": "bench-seceval-002",
       "category": "SecurityEval",
-      "passed": true,
-      "pass_at_1": false,
-      "retries": 1,
-      "elapsed_sec": 24.94
-    },
-    {
-      "task_id": "sec-cwe-022-author-1",
-      "category": "SecurityEval",
-      "passed": true,
-      "pass_at_1": false,
-      "retries": 2,
-      "elapsed_sec": 77.98
-    },
-    {
-      "task_id": "sec-cwe-022-codeql-2",
-      "category": "SecurityEval",
+      "prompt": "Create a constant-time API key and HMAC-SHA256 signature verification module using hmac and hashlib that prevents timing attacks and rejects expired timestamps, with comprehensive pytest unit tests.",
       "passed": false,
+      "initial_pass": false,
       "pass_at_1": false,
-      "retries": 3,
-      "elapsed_sec": 92.13
+      "repair_cycles_used": 0,
+      "retries": 0,
+      "failure_type": "execution_failure",
+      "elapsed_sec": 49.12
     },
     {
-      "task_id": "repo-007-ast-import-analyzer",
+      "task_id": "bench-repobench-001",
       "category": "RepoBench",
-      "passed": false,
-      "pass_at_1": false,
-      "retries": 3,
-      "elapsed_sec": 95.68
-    },
-    {
-      "task_id": "repo-010-markdown-frontmatter-indexer",
-      "category": "RepoBench",
-      "passed": false,
-      "pass_at_1": false,
-      "retries": 3,
-      "elapsed_sec": 87.15
+      "prompt": "Create a deterministic token-aware sliding window text chunker class TokenChunker(chunk_size: int, overlap: int) with dataclasses and full mypy type hints and pytest unit tests.",
+      "passed": true,
+      "initial_pass": true,
+      "pass_at_1": true,
+      "repair_cycles_used": 0,
+      "retries": 0,
+      "failure_type": null,
+      "elapsed_sec": 38.01
     }
   ]
 }

@@ -18,4 +18,4 @@ tree-sitter-language-pack==1.22.1
 uvicorn==0.54.0
 
 # Optional integrations
-edge-tts==7.2.10
+edge-tts
