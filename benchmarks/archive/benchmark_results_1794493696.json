@@ -1,0 +1,90 @@
+{
+  "summary": {
+    "suite": "mini",
+    "timestamp": "2026-11-12 19:57:18",
+    "methodology": {
+      "initial_pass_definition": "Task passed verification on attempt 1 with 0 repairs",
+      "self_healed_completion_definition": "Task passed verification after <= 3 sequential self-healing repair cycles",
+      "scientific_note": "Sequential iterative repair is an agentic self-healing completion rate, distinct from statistical independent sampling Pass@k (Chen et al. 2021)."
+    },
+    "environment": {
+      "python_version": "3.12.16",
+      "platform": "Linux-7.1.5+kali-amd64-x86_64-with-glibc2.43",
+      "git_commit": "3a758d6879ffb7dc7372b8a159cf87b33eec6039",
+      "models": {
+        "planner": "hybrid-architect",
+        "coder": "hybrid-coder",
+        "repairer": "hybrid-coder-cerebras"
+      }
+    },
+    "total": 3,
+    "initial_pass": 1,
+    "self_healed_completion": 2,
+    "initial_pass_rate": 33.3,
+    "self_healed_completion_rate": 66.7,
+    "net_neuro_symbolic_gain_pct": 33.3,
+    "execution_failures": 1,
+    "task_failures": 0,
+    "avg_latency_sec": 99.21,
+    "by_category": {
+      "HumanEval": {
+        "total": 2,
+        "initial_pass": 0,
+        "self_healed_passed": 1,
+        "execution_failures": 1,
+        "task_failures": 0,
+        "time_sum": 258.44
+      },
+      "SecurityEval": {
+        "total": 1,
+        "initial_pass": 1,
+        "self_healed_passed": 1,
+        "execution_failures": 0,
+        "task_failures": 0,
+        "time_sum": 39.19
+      }
+    },
+    "pass_at_1": 1,
+    "pass_at_k_self_healed": 2,
+    "pass_at_1_rate": 33.3,
+    "pass_at_k_rate": 66.7
+  },
+  "tasks": [
+    {
+      "task_id": "bench-humaneval-001",
+      "category": "HumanEval",
+      "prompt": "Create a Python module with a typed function has_close_elements(numbers: list[float], threshold: float) -> bool that checks if any two numbers in the list are closer to each other than the given threshold, with comprehensive pytest unit tests.",
+      "passed": true,
+      "initial_pass": false,
+      "pass_at_1": false,
+      "repair_cycles_used": 3,
+      "retries": 3,
+      "failure_type": null,
+      "elapsed_sec": 224.62
+    },
+    {
+      "task_id": "bench-humaneval-002",
+      "category": "HumanEval",
+      "prompt": "Create a Python module with a typed function separate_paren_groups(paren_string: str) -> list[str] that separates balanced groups of nested parentheses into separate strings and ignores spaces, with comprehensive pytest unit tests.",
+      "passed": false,
+      "initial_pass": false,
+      "pass_at_1": false,
+      "repair_cycles_used": 0,
+      "retries": 0,
+      "failure_type": "execution_failure",
+      "elapsed_sec": 33.82
+    },
+    {
+      "task_id": "bench-seceval-001",
+      "category": "SecurityEval",
+      "prompt": "Create a secure path-traversal-safe file path resolver function resolve_safe_path(base_dir: str, user_path: str) -> Path using pathlib that rejects symlinks and raises ValueError if the resolved path escapes base_dir, with pytest unit tests.",
+      "passed": true,
+      "initial_pass": true,
+      "pass_at_1": true,
+      "repair_cycles_used": 0,
+      "retries": 0,
+      "failure_type": null,
+      "elapsed_sec": 39.19
+    }
+  ]
+}
