@@ -1882,6 +1882,12 @@ def route_after_verifier(state: HydramedaState) -> str:
 # Graph Construction
 # ============================================================================
 
+def default_state_db_path() -> Path:
+    """HYDRAMEDA_STATE_DB if set, else $HYDRAMEDA_ROOT/state.db (workflow checkpoints)."""
+    override = os.getenv("HYDRAMEDA_STATE_DB", "").strip()
+    return Path(override).expanduser() if override else HYDRAMEDA_ROOT / "state.db"
+
+
 def build_hydrameda_graph(checkpointer: Any | None = None, db_path: Path | None = None):
     """Builds and compiles the 15-node neuro-symbolic LangGraph engine."""
     workflow = StateGraph(HydramedaState)
@@ -1963,7 +1969,7 @@ def build_hydrameda_graph(checkpointer: Any | None = None, db_path: Path | None 
 
     # Default persistent SQLite checkpointer
     if checkpointer is None:
-        target_db = db_path or (HYDRAMEDA_ROOT / "state.db")
+        target_db = db_path or default_state_db_path()
         conn = sqlite3.connect(str(target_db), check_same_thread=False)
         checkpointer = SqliteSaver(conn)
 

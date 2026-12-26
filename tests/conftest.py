@@ -45,6 +45,51 @@ def ephemeral_worktree_roots(tmp_path: Path) -> list[Path]:
 
 
 @pytest.fixture(autouse=True)
+def isolate_live_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Keeps tests from mutating the operator's live Hydrameda state.
+
+    Without this, graph-level tests created worktrees under ROOT/worktrees, task branches in the
+    live repository, reports in the real Obsidian vault, LanceDB re-syncs, and records in the real
+    experience store. Redirects (test-only):
+    - WORKTREES_DIR -> tmp_path/worktrees
+    - worktree provisioning for the live ROOT repo -> a throwaway git repo in tmp_path
+    - OBSIDIAN_VAULT_PATH -> tmp_path/vault; ObsidianRAG.sync_vault -> no-op
+    - KnowledgeStore default path -> tmp_path/experience_store.json
+    - default SqliteSaver checkpoint DB (HYDRAMEDA_STATE_DB) -> tmp_path/state.db
+    """
+    import importlib
+
+    isolated = tmp_path / "_isolated"
+    wt_root = isolated / "worktrees"
+    sandbox_repo = isolated / "repo"
+    vault = isolated / "vault"
+    vault.mkdir(parents=True)
+    monkeypatch.setenv("OBSIDIAN_VAULT_PATH", str(vault))
+    monkeypatch.setenv("HYDRAMEDA_EXPERIENCE_STORE", str(isolated / "experience_store.json"))
+    monkeypatch.setenv("HYDRAMEDA_STATE_DB", str(isolated / "state.db"))
+
+    live_root = ROOT.resolve()
+    for mod_name in ("preprocessor", "langgraph_engine.preprocessor"):
+        mod = importlib.import_module(mod_name)
+        monkeypatch.setattr(mod, "WORKTREES_DIR", wt_root)
+        monkeypatch.setattr(mod.ObsidianRAG, "sync_vault", lambda self: 0)
+
+    for mod_name in ("graph", "langgraph_engine.graph"):
+        mod = sys.modules.get(mod_name)
+        if mod is None:
+            continue
+        real_create = mod.create_isolated_worktree
+
+        def _redirected(repo_path: str, task_id: str, _real=real_create) -> str:
+            if Path(repo_path).resolve() == live_root:
+                repo_path = str(sandbox_repo)
+            return _real(repo_path, task_id)
+
+        monkeypatch.setattr(mod, "create_isolated_worktree", _redirected)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def clean_test_worktrees(tmp_path_factory: pytest.TempPathFactory, request: pytest.FixtureRequest):
     """Cleans only explicitly registered ephemeral test worktrees inside pytest's temporary root."""
     temp_base = tmp_path_factory.getbasetemp().resolve()

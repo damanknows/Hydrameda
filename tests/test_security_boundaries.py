@@ -422,3 +422,22 @@ def test_consolidator_node_requires_semantic_verdict() -> None:
     out = graph_mod.node_consolidator(state)  # type: ignore[arg-type]
     assert out["consolidation_status"] == "NOT_REACHED"
     assert out["task_state"] != graph_mod.TaskState.COMPLETED.value
+
+
+# ---------------------------------------------------------------------------
+# P1-3 (completion): tests never open the live checkpoint DB
+# ---------------------------------------------------------------------------
+def test_default_checkpoint_db_is_isolated_in_tests(tmp_path: Path) -> None:
+    live_db = (Path(graph_mod.__file__).resolve().parents[1] / "state.db").resolve()
+    target = graph_mod.default_state_db_path().resolve()
+    assert target != live_db
+    assert target.is_relative_to(tmp_path.resolve())
+    app = graph_mod.build_hydrameda_graph()
+    assert app is not None
+
+
+def test_state_db_override_is_honored(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("HYDRAMEDA_STATE_DB", str(tmp_path / "custom.db"))
+    assert graph_mod.default_state_db_path() == tmp_path / "custom.db"
+    monkeypatch.delenv("HYDRAMEDA_STATE_DB")
+    assert graph_mod.default_state_db_path() == graph_mod.HYDRAMEDA_ROOT / "state.db"
