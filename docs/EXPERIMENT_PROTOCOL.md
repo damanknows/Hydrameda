@@ -241,8 +241,9 @@ compared in one table row with cloud results; every report keeps them in separat
 * **Recorded in the manifest:** Ollama tag, digest, size, quantization (Q4_K_M), parameter count, `num_ctx`,
   trained context length, Ollama version, endpoint, CPU, logical CPUs, RAM, GPUs and kernel. `--resume`
   refuses if the digest has changed.
-* **Settings:** `temperature 0.1`, `seed 20261226`, per-call timeout 900 s, per-task driver timeout 7,200 s
-  (CPU-only inference runs at about 12 output tokens/s and 70 prompt tokens/s, measured 2026-12-27).
+* **Settings:** `temperature 0.1`, `seed 20261226`. Per-call timeout = 300 s + `max_tokens` / 5 tokens/s
+  (4096 → 1,119 s, 8192 → 1,938 s). Per-task driver timeout 10,800 s. CPU-only inference measured 9–12
+  output tokens/s and about 70 prompt tokens/s on 2026-12-27. (First version: a flat 900 s; see §14.)
   `seed` makes reruns closer, not bit-identical: CPU thread scheduling can still change results.
 * **Truncation:** every call records `finish_reason`. `output_truncated` is set when the model stopped
   at `max_tokens`. `prompt_truncation_suspect` is set when the prompt plus the requested output does not
@@ -263,3 +264,20 @@ compared in one table row with cloud results; every report keeps them in separat
 
 The commit that adds this section is the new frozen version for **both** pilots (local and Cerebras).
 Earlier run directories cannot be resumed under it.
+
+## 14. Local pilot attempt 1 (2026-12-27): stopped, runner timeout too short
+
+* **Frozen version:** `330668b`. Run directory: `~/hydrameda-bench/local-pilot-2026-12-27/` (kept unchanged).
+  The record is copied to `benchmarks/pilot/2026-12-27-local-attempt1/`.
+* **HumanEval/19:** 23 minutes for both modes (Hydrameda 1,348 s, baseline 28 s).
+  - Hydrameda: the architect call used all 4,096 output tokens (444 s, `finish_reason=length`). The coder
+    call (`max_tokens 8192`) then hit the flat 900 s per-call timeout. Outcome INFRA_ERROR (`timeout`).
+  - Baseline: one call, 309 output tokens, 26 s, scored normally.
+* **Why it stopped:** at ~9 tokens/s an 8192-token reply needs about 15 minutes, so every Hydrameda task
+  would have timed out at the same step. That is a runner setting chosen by me, not model behaviour. The
+  run was stopped while HumanEval/25 was in progress; that unfinished unit has no result row.
+* **Fix (next commit, the new frozen version for both pilots):** per-call timeout scales with
+  `max_tokens` (§13), per-task limit 3 h, and `--only` runs a subset of the frozen task list so HumanEval/19
+  can be timed alone. No Hydrameda prompt or logic changed.
+* The Cerebras probe at `330668b` returned HTTP 402 again (`~/hydrameda-bench/cerebras-pilot-2026-12-27/`,
+  $0.00, no task call).

@@ -59,10 +59,12 @@ DATASET = CODE_ROOT / "benchmarks" / "official" / "humaneval" / "HumanEval.jsonl
 PLUS_DATASET = CODE_ROOT / "benchmarks" / "official" / "humanevalplus" / "HumanEvalPlus-OriginFmt.jsonl.gz"
 MODES = ("hydrameda", "baseline")
 DEFAULT_SETTINGS = {"temperature": 0.1, "timeout": 120.0}
-# CPU-only local inference runs at ~12 output tokens/s: a 4096-token reply alone needs ~6 minutes.
-LOCAL_SETTINGS = {"temperature": 0.1, "timeout": 900.0, "seed": 20261226}
+# CPU-only local inference measured 9-12 output tokens/s (2026-12-27); the 8192-token coder call
+# timed out under a flat 900 s limit. Per-call timeout = 300 s + max_tokens / 5 tokens/s
+# (4096 -> 1119 s, 8192 -> 1938 s). Per task: architect + coder + 3 repairs at that bound ~ 2.5 h.
+LOCAL_SETTINGS = {"temperature": 0.1, "timeout": 300.0, "min_output_tokens_per_s": 5.0, "seed": 20261226}
 DRIVER_TIMEOUT_S = 1800
-LOCAL_DRIVER_TIMEOUT_S = 7200
+LOCAL_DRIVER_TIMEOUT_S = 10800
 ENV_PASSTHROUGH = ("PATH", "HOME", "LANG", "LC_ALL", "USER", "LOGNAME", "DOCKER_HOST", "XDG_RUNTIME_DIR")
 
 
@@ -400,7 +402,12 @@ def run(args: argparse.Namespace) -> int:
             print("probe failed: stopping before any task call", flush=True)
             return 4
     stop = False
+    only = set(args.only or ())
+    if only - set(manifest["task_ids"]):
+        raise SystemExit(f"--only names tasks outside the frozen list: {sorted(only - set(manifest['task_ids']))}")
     for official_id in manifest["task_ids"]:
+        if only and official_id not in only:
+            continue  # the frozen list is unchanged; the rest runs on a later --resume
         for mode in manifest["modes"]:
             prev = done.get((mode, official_id))
             # Wrong answers and model failures are final; only INFRA_ERROR may be retried.
@@ -494,6 +501,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="secondary HumanEval+ scorer; pass '' to disable")
     ap.add_argument("--driver-timeout", type=int, default=None,
                     help=f"default {DRIVER_TIMEOUT_S}s cloud, {LOCAL_DRIVER_TIMEOUT_S}s local")
+    ap.add_argument("--only", action="append", metavar="TASK_ID",
+                    help="run only these tasks of the frozen list now (repeatable); resume runs the rest")
     ap.add_argument("--allow-dirty", action="store_true", help="tests only")
     ap.add_argument("--allow-in-repo", action="store_true", help="tests only")
     ap.add_argument("--test-hooks", default=None, help="tests only: fake model/verifier module")

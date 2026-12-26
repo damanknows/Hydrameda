@@ -183,6 +183,7 @@ class CallRecord:
     error_kind: str | None
     error: str | None
     finish_reason: str | None = None
+    timeout_s: float | None = None
     api_base: str | None = None
     output_truncated: bool = False         # the model stopped at max_tokens
     prompt_truncation_suspect: bool = False  # prompt (+ requested output) did not fit the context
@@ -222,11 +223,14 @@ class MeteredCompletion:
         kwargs["num_retries"] = 0  # retries are decided by the run orchestrator, not hidden here
         if "temperature" in self.settings:
             kwargs["temperature"] = self.settings["temperature"]
-        if "timeout" in self.settings:
-            kwargs["timeout"] = self.settings["timeout"]
         max_tokens = int(kwargs.get("max_tokens") or 0)
         if max_tokens <= 0:
             raise BudgetExceeded("refusing an unbounded call: max_tokens must be set")
+        if "timeout" in self.settings:
+            # Slow local inference: allow the requested output at a floor generation speed on
+            # top of the base timeout, so a long reply is not mistaken for a hung endpoint.
+            rate = float(self.settings.get("min_output_tokens_per_s") or 0)
+            kwargs["timeout"] = float(self.settings["timeout"]) + (max_tokens / rate if rate > 0 else 0.0)
         messages = list(kwargs.get("messages") or [])
         in_worst = worst_case_input_tokens(messages)
         reserve = call_cost(self.price, in_worst, max_tokens)
@@ -234,7 +238,8 @@ class MeteredCompletion:
                          max_tokens=max_tokens, temperature=kwargs.get("temperature"),
                          messages=messages, response=None, prompt_tokens=None, completion_tokens=None,
                          reserved_usd=round(reserve, 6), cost_usd=0.0, cost_basis="not_sent",
-                         error_kind=None, error=None, api_base=kwargs.get("api_base"))
+                         error_kind=None, error=None, api_base=kwargs.get("api_base"),
+                         timeout_s=kwargs.get("timeout"))
         # No tokenizer emits more than ~6 UTF-8 bytes per token for code/English, so this is a
         # lower bound on prompt tokens: if even it does not fit, the prompt will be cut.
         if in_worst // 6 + max_tokens > self.price.max_context:

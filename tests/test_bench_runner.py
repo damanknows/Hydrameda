@@ -437,7 +437,7 @@ def test_local_meter_only_reaches_loopback_ollama(tmp_path: Path) -> None:
     m(model=LOCAL, messages=[{"role": "user", "content": "hi"}], max_tokens=8,
       api_key="csk-should-be-dropped", api_base="http://localhost:11434")
     assert sent[0]["api_base"] == "http://127.0.0.1:11434" and "api_key" not in sent[0]
-    assert sent[0]["seed"] == 7 and sent[0]["num_retries"] == 0
+    assert sent[0]["seed"] == 7 and sent[0]["num_retries"] == 0 and sent[0].get("timeout") is None
     assert m.records[0].cost_usd == 0.0
     # Another model (a cloud fallback) or another endpoint is refused and never sent.
     for kw in ({"model": "cerebras/gpt-oss-120b"}, {"model": "ollama_chat/qwen2.5-coder-3b-64k"},
@@ -547,7 +547,7 @@ def test_local_end_to_end_with_fake_model(tmp_path: Path) -> None:
     assert bench_run.main(args) == 0
     man = json.loads((tmp_path / "run" / "manifest.json").read_text())
     assert man["experiment"] == "local" and man["settings"]["seed"] == 20261226
-    assert man["settings"]["timeout"] == 900.0 and man["driver_timeout_s"] == bench_run.LOCAL_DRIVER_TIMEOUT_S
+    assert man["settings"]["timeout"] == 300.0 and man["driver_timeout_s"] == bench_run.LOCAL_DRIVER_TIMEOUT_S
     calls = _calls(tmp_path)
     assert calls and {c["model"] for c in calls} == {LOCAL}
     recs = [json.loads(x) for p in (tmp_path / "run" / "units").rglob("calls.jsonl") for x in p.read_text().splitlines()]
@@ -556,3 +556,32 @@ def test_local_end_to_end_with_fake_model(tmp_path: Path) -> None:
     rows = {(r["mode"], r["task_id"]): r for r in _rows(tmp_path)}
     assert rows[("hydrameda", good)]["outcome"] == "SCORED" and rows[("baseline", good)]["official_status"] == "PASS"
     assert rows[("hydrameda", good)]["stopped_at"]
+
+
+def test_local_timeout_scales_with_requested_output(tmp_path: Path) -> None:
+    sent: list[dict[str, Any]] = []
+    m = _local_meter(tmp_path, lambda **kw: sent.append(kw) or _resp(10, 5),
+                     timeout=300.0, min_output_tokens_per_s=5.0)
+    for mt in (4096, 8192):
+        m(model=LOCAL, messages=[{"role": "user", "content": "x"}], max_tokens=mt)
+    assert [k["timeout"] for k in sent] == [300.0 + 4096 / 5, 300.0 + 8192 / 5]
+    assert m.records[1].timeout_s == 300.0 + 8192 / 5
+    # Cloud settings (no rate) keep the flat timeout.
+    (tmp_path / "cloud").mkdir()
+    c = _meter(tmp_path / "cloud", lambda **kw: sent.append(kw) or _resp(10, 5))
+    c.settings["timeout"] = 120.0
+    c(model="m/x", messages=[{"role": "user", "content": "x"}], max_tokens=8192)
+    assert sent[-1]["timeout"] == 120.0
+
+
+@needs_sandbox
+def test_only_runs_a_subset_then_resume_finishes(tmp_path: Path) -> None:
+    ids = bench_run.select_tasks(PROBLEMS, SAMPLE, SEED)
+    hooks = _hooks(tmp_path, {})
+    assert _run(tmp_path, hooks, "--mode", "baseline", "--only", ids[0]) == 0
+    assert [r["task_id"] for r in _rows(tmp_path)] == [ids[0]]
+    assert json.loads((tmp_path / "run" / "manifest.json").read_text())["task_ids"] == ids  # list unchanged
+    with pytest.raises(SystemExit, match="outside the frozen list"):
+        _run(tmp_path, hooks, "--resume", "--only", "HumanEval/0")
+    assert _run(tmp_path, hooks, "--resume") == 0
+    assert [r["task_id"] for r in _rows(tmp_path)] == ids  # first task not repeated
