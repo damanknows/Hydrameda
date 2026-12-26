@@ -22,3 +22,6 @@ worktrees/
 logs/
 lancedb_data/
 .python-3.12/
+
+# Third-party benchmark data (downloaded, hash-pinned; see benchmarks/official/*/README.md)
+benchmarks/official/**/*.jsonl.gz

@@ -279,13 +279,13 @@ Groups: `hybrid-architect`, `hybrid-coder`, `default`. Each is Cerebras `gpt-oss
 
 Harness invokes host `~/.local/bin/hydrameda`, parses stdout `status: PASSED` or a git commit containing `verified autonomous build`, derives retries from `Attempt N` regex. Pass@1 = passed and retries == 0. Reports are labeled Pass@3.
 
-**Do not treat this as a new experiment.** The JSON is an existing artifact. README table matches that JSON exactly:
+**Do not treat this as a new experiment.** The JSON is an existing artifact. README table matches that JSON exactly. Superseded by the 2026-12-26 official-test re-score; see [BENCHMARK_VALIDITY.md](BENCHMARK_VALIDITY.md):
 
 | Suite | Tasks | Pass@1 | Self-healed | Δ |
 |---|---|---|---|---|
 | HumanEval | 10 | 9/10 (90.0%) | 10/10 (100.0%) | +10.0% |
 | SecurityEval | 10 | 0/10 (0.0%) | 8/10 (80.0%) | +80.0% |
-| RepoBench | 10 | 2/10 (20.0%) | 8/10 (80.0%) | +60.0% |
+| Custom repo tasks (self-verified only; not the published RepoBench) | 10 | 2/10 (20.0%) | 8/10 (80.0%) | +60.0% |
 | Overall | 30 | 11/30 (36.7%) | 26/30 (86.7%) | +50.0% |
 
 Average latency in JSON: 44.46s/task. This audit did not re-run the suite.
