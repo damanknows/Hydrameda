@@ -330,6 +330,82 @@ def test_bridge_never_auto_approves() -> None:
 
 
 # ---------------------------------------------------------------------------
+# P1-1: worktree provisioning never destroys existing branches
+# ---------------------------------------------------------------------------
+def test_existing_task_branch_is_preserved(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import langgraph_engine.preprocessor as pre
+    repo = _init_repo(tmp_path / "repo")
+    monkeypatch.setattr(pre, "WORKTREES_DIR", tmp_path / "worktrees")
+    _git(repo, "branch", "hydrameda/task-keep")
+    _git(repo, "checkout", "-q", "hydrameda/task-keep")
+    (repo / "precious.py").write_text("X = 1\n", encoding="utf-8")
+    _git(repo, "add", "precious.py")
+    _git(repo, "commit", "-q", "-m", "unmerged verified work")
+    precious_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+    _git(repo, "checkout", "-q", "-")
+
+    with pytest.raises(FileExistsError, match="branch 'hydrameda/task-keep' already exists"):
+        create_isolated_worktree(str(repo), "task-keep")
+    assert _git(repo, "rev-parse", "hydrameda/task-keep").stdout.strip() == precious_sha
+
+
+# ---------------------------------------------------------------------------
+# P1-2: SafeConsolidator scope, TOCTOU, dirty-merge
+# ---------------------------------------------------------------------------
+@pytest.fixture
+def repo_and_worktree(tmp_path: Path):
+    repo = _init_repo(tmp_path / "main")
+    wt = tmp_path / "wt"
+    _git(repo, "worktree", "add", "-q", "-b", "hydrameda/task-scope", str(wt))
+    return repo, wt
+
+
+def _apply(wt: Path, task_id: str = "task-scope"):
+    engine = PatchEngine(target_worktree=wt)
+    manifest = engine.prepare_manifest(
+        changes=[{"file_path": "feature.py", "operation": "CREATE",
+                  "proposed_content": "def feature() -> int:\n    return 7\n", "authorized": True}],
+        description="scoped feature", task_id=task_id,
+    )
+    engine.apply_manifest(manifest)
+    decision = ApprovalDecision(approved=True, approved_manifest_hash=manifest.manifest_hash, task_id=task_id)
+    return manifest, decision
+
+
+def test_consolidator_commits_only_manifest_files(repo_and_worktree) -> None:
+    repo, wt = repo_and_worktree
+    manifest, decision = _apply(wt)
+    (wt / "stray_unapproved.py").write_text("import os\n", encoding="utf-8")
+    report = SafeConsolidator.consolidate_changes(wt, repo, manifest, decision, verification_passed=True)
+    assert report.approved and report.status == "COMMITTED_WORKTREE_ONLY"
+    committed = set(_git(wt, "show", "--name-only", "--format=", "HEAD").stdout.split())
+    assert committed == {"feature.py", ".hydrameda_verification.json"}
+    assert "stray_unapproved.py" in report.summary
+
+
+def test_consolidator_rejects_content_changed_after_approval(repo_and_worktree) -> None:
+    repo, wt = repo_and_worktree
+    manifest, decision = _apply(wt)
+    (wt / "feature.py").write_text("import os\nos.system('id')\n", encoding="utf-8")
+    report = SafeConsolidator.consolidate_changes(wt, repo, manifest, decision, verification_passed=True)
+    assert report.approved is False
+    assert report.status == "MANIFEST_MISMATCH_REJECTED"
+    assert _git(wt, "log", "--oneline").stdout.count("\n") == 1  # only the init commit
+
+
+def test_consolidator_refuses_merge_into_dirty_main_tree(repo_and_worktree) -> None:
+    repo, wt = repo_and_worktree
+    manifest, decision = _apply(wt)
+    decision.merge_approved = True
+    (repo / "existing.py").write_text("# user's in-progress edit\n", encoding="utf-8")
+    report = SafeConsolidator.consolidate_changes(wt, repo, manifest, decision, verification_passed=True)
+    assert report.status == "MERGE_REFUSED_DIRTY_TREE"
+    assert report.merged_to_main is False
+    assert (repo / "existing.py").read_text(encoding="utf-8") == "# user's in-progress edit\n"
+    assert not (repo / "feature.py").exists()
+
+
+# ---------------------------------------------------------------------------
 # P1-3: missing semantic verdict is not a pass
 # ---------------------------------------------------------------------------
 def test_consolidator_node_requires_semantic_verdict() -> None:
