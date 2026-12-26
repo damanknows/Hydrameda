@@ -137,6 +137,199 @@ def test_pipeline_fails_closed_when_docker_unavailable(tmp_path: Path, monkeypat
 
 
 # ---------------------------------------------------------------------------
+# P0-3: MCP tool policy
+# ---------------------------------------------------------------------------
+class _FakeTool:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+
+class _FakeServer:
+    def __init__(self, names: list[str]) -> None:
+        self.tools = {n: _FakeTool(n) for n in names}
+
+    def remove_tool(self, name: str) -> None:
+        del self.tools[name]
+
+
+class _NoRemovalServer:
+    pass
+
+
+def test_mcp_default_profile_is_restricted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("HYDRAMEDA_MCP_PROFILE", raising=False)
+    monkeypatch.delenv("HYDRAMEDA_MCP_DISABLED_TOOLS", raising=False)
+    srv = _FakeServer(["approve_task", "merge_verified_worktree", "trigger_autonomous_build", "get_task_status"])
+    removed = mcp_srv.apply_mcp_tool_policy(server=srv)
+    assert set(removed) == {"approve_task", "merge_verified_worktree", "trigger_autonomous_build"}
+    assert list(srv.tools) == ["get_task_status"]
+
+
+def test_mcp_full_profile_requires_explicit_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("HYDRAMEDA_MCP_DISABLED_TOOLS", raising=False)
+    srv = _FakeServer(["approve_task", "get_task_status"])
+    assert mcp_srv.apply_mcp_tool_policy(server=srv, profile="full") == []
+    assert "approve_task" in srv.tools
+
+
+def test_mcp_unknown_profile_refuses_to_start() -> None:
+    with pytest.raises(RuntimeError, match="Unknown HYDRAMEDA_MCP_PROFILE"):
+        mcp_srv.apply_mcp_tool_policy(server=_FakeServer([]), profile="ful")
+
+
+def test_mcp_policy_fails_closed_without_tool_removal_support(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("HYDRAMEDA_MCP_DISABLED_TOOLS", raising=False)
+    with pytest.raises(RuntimeError, match="does not support tool removal"):
+        mcp_srv.apply_mcp_tool_policy(server=_NoRemovalServer(), profile="coding_agent")
+
+
+def test_live_mcp_server_has_privileged_tools_removed_by_default() -> None:
+    """The real server module, imported without a profile env var, must not expose privileged tools."""
+    code = (
+        "import os, sys; os.environ.pop('HYDRAMEDA_MCP_PROFILE', None); "
+        f"sys.path.insert(0, {str(Path(mcp_srv.__file__).resolve().parents[1])!r}); "
+        "from mcp_server import server as s; "
+        "names = {t.name for t in s.mcp._tool_manager.list_tools()}; "
+        "print(sorted(names))"
+    )
+    out = subprocess.run([str(Path(mcp_srv.__file__).resolve().parents[1] / ".venv/bin/python"), "-c", code],
+                         capture_output=True, text=True, check=True).stdout
+    for privileged in ("approve_task", "merge_verified_worktree", "trigger_autonomous_build"):
+        assert privileged not in out
+    assert "get_task_status" in out
+
+
+def test_mcp_ast_map_default_allowlist_is_hydrameda_root(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("HYDRAMEDA_ALLOWED_REPOS", raising=False)
+    res = mcp_srv.get_repo_ast_map(str(tmp_path))
+    assert "outside HYDRAMEDA_ALLOWED_REPOS" in res
+
+
+# ---------------------------------------------------------------------------
+# P0-5: verification badge
+# ---------------------------------------------------------------------------
+def _fake_worktree(root: Path, name: str, commit_msg: str = "feat: verified autonomous build") -> Path:
+    wt = root / name
+    wt.mkdir(parents=True)
+    (wt / "module.py").write_text("def run() -> None:\n    pass\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(wt)], check=True)
+    _git(wt, "config", "user.email", "t@t")
+    _git(wt, "config", "user.name", "T")
+    _git(wt, "add", ".")
+    _git(wt, "commit", "-q", "-m", commit_msg)
+    return wt
+
+
+def test_commit_message_is_not_verification_evidence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    wts = tmp_path / "worktrees"
+    _fake_worktree(wts, "task-forged")
+    monkeypatch.setattr(mcp_srv, "WORKTREES_DIR", wts)
+    monkeypatch.setenv("HYDRAMEDA_ALLOWED_REPOS", str(tmp_path / "out"))
+    res = mcp_srv.merge_verified_worktree("task-forged", str(tmp_path / "out"))
+    assert "Refusing to merge unverified worktree" in res
+    assert "UNVERIFIED" in mcp_srv.list_verified_worktrees()
+
+
+def test_uncommitted_verification_record_is_not_trusted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    wts = tmp_path / "worktrees"
+    wt = _fake_worktree(wts, "task-untracked", commit_msg="feat: build")
+    (wt / ".hydrameda_verification.json").write_text(json.dumps(
+        {"task_id": "task-untracked", "manifest_hash": "a" * 64, "overall_status": "passed"}))
+    monkeypatch.setattr(mcp_srv, "WORKTREES_DIR", wts)
+    assert mcp_srv._read_verification_status(wt) is False
+    _git(wt, "add", ".hydrameda_verification.json")
+    _git(wt, "commit", "-q", "-m", "record")
+    assert mcp_srv._read_verification_status(wt) is True
+    # Editing the committed record afterwards invalidates it
+    (wt / ".hydrameda_verification.json").write_text(json.dumps(
+        {"task_id": "task-untracked", "manifest_hash": "b" * 64, "overall_status": "passed"}))
+    assert mcp_srv._read_verification_status(wt) is False
+
+
+# ---------------------------------------------------------------------------
+# P0-4: Hermes bridge
+# ---------------------------------------------------------------------------
+@pytest.fixture
+def bridge(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    repo = _init_repo(tmp_path / "allowed_repo")
+    monkeypatch.setenv("HYDRAMEDA_ALLOWED_REPOS", str(repo))
+    calls: list[tuple[str, str, str]] = []
+    done = threading.Event()
+
+    def fake_job(sender: str, prompt: str, repo_path: str) -> None:
+        calls.append((sender, prompt, repo_path))
+        done.set()
+
+    monkeypatch.setattr(hermes_bridge, "execute_pipeline_job", fake_job)
+    server = HTTPServer(("127.0.0.1", 0), hermes_bridge.BridgeHandler)
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+
+    def post(body: bytes | str, headers: dict[str, str] | None = None, path: str = "/execute") -> tuple[int, dict]:
+        conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        data = body.encode() if isinstance(body, str) else body
+        conn.request("POST", path, body=data, headers=headers or {})
+        resp = conn.getresponse()
+        payload = json.loads(resp.read() or b"{}")
+        conn.close()
+        return resp.status, payload
+
+    def get(path: str, headers: dict[str, str] | None = None) -> int:
+        conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn.request("GET", path, headers=headers or {})
+        status = conn.getresponse().status
+        conn.close()
+        return status
+
+    post.get = get  # type: ignore[attr-defined]
+    yield post, calls, done, repo, tmp_path
+    server.shutdown()
+
+
+def test_bridge_refuses_when_token_not_configured(bridge, monkeypatch: pytest.MonkeyPatch) -> None:
+    post, calls, *_ = bridge
+    monkeypatch.delenv("HYDRAMEDA_BRIDGE_TOKEN", raising=False)
+    status, _ = post(json.dumps({"prompt": "x"}), {"Content-Type": "application/json"})
+    assert status == 503 and calls == []
+
+
+def test_bridge_auth_content_type_and_repo_enforcement(bridge, monkeypatch: pytest.MonkeyPatch) -> None:
+    post, calls, done, repo, tmp_path = bridge
+    monkeypatch.setenv("HYDRAMEDA_BRIDGE_TOKEN", "s3cret-token")
+    good = {"Content-Type": "application/json", "X-Hydrameda-Token": "s3cret-token"}
+
+    assert post(json.dumps({"prompt": "x"}), {"Content-Type": "application/json"})[0] == 401
+    assert post(json.dumps({"prompt": "x"}), {**good, "X-Hydrameda-Token": "wrong"})[0] == 401
+    # Browser "simple request" content type (CSRF vector) is refused
+    assert post(json.dumps({"prompt": "x"}), {**good, "Content-Type": "text/plain"})[0] == 415
+    assert post("{not json", good)[0] == 400
+    assert post(json.dumps({"prompt": ""}), good)[0] == 400
+    outside = _init_repo(tmp_path / "outside_repo")
+    assert post(json.dumps({"prompt": "x", "repo_path": str(outside)}), good)[0] == 403
+    assert post(json.dumps({"prompt": "x", "repo_path": "/etc"}), good)[0] == 403
+    assert post(b"x" * (hermes_bridge.MAX_BODY_BYTES + 1), good)[0] == 413
+    assert calls == []
+
+    status, _ = post(json.dumps({"prompt": "build a thing", "repo_path": str(repo)}), good)
+    assert status == 202
+    assert done.wait(5)
+    assert calls == [("hermes", "build a thing", str(repo.resolve()))]
+
+
+def test_bridge_outbox_requires_token(bridge, monkeypatch: pytest.MonkeyPatch) -> None:
+    post, *_ = bridge
+    monkeypatch.setenv("HYDRAMEDA_BRIDGE_TOKEN", "s3cret-token")
+    assert post.get("/health") == 200  # health stays public
+    assert post.get("/outbox") == 401
+    assert post.get("/outbox", {"X-Hydrameda-Token": "s3cret-token"}) == 200
+
+
+def test_bridge_never_auto_approves() -> None:
+    src = Path(hermes_bridge.__file__).read_text(encoding="utf-8")
+    assert "--non-interactive" in src and "--auto-approve" not in src
+
+
+# ---------------------------------------------------------------------------
 # P1-3: missing semantic verdict is not a pass
 # ---------------------------------------------------------------------------
 def test_consolidator_node_requires_semantic_verdict() -> None:

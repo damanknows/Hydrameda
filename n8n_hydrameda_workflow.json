@@ -41,7 +41,16 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Hydrameda-Token",
+              "value": "={{$env.HYDRAMEDA_BRIDGE_TOKEN}}"
+            }
+          ]
+        }
       },
       "id": "bridge-node",
       "name": "Dispatch to Hydrameda Bridge",

@@ -1,22 +1,33 @@
 #!/usr/bin/env bash
 # Portable Hydrameda Hermes voice & webhook trigger wrapper
+# Requires HYDRAMEDA_BRIDGE_TOKEN (same value the hermes_bridge process was started with).
 set -euo pipefail
 
 GATEWAY_URL="${HERMES_GATEWAY_URL:-http://127.0.0.1:5679/webhook/hydrameda-trigger}"
 PROMPT="${1:-Create a URL slug generator with unit tests}"
-SENDER="${2:-daman}"
+SENDER="${2:-hermes}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-JSON_PAYLOAD=$(cat <<EOF
-{
-  "sender": "$SENDER",
-  "prompt": "$PROMPT",
-  "repo_path": "$REPO_ROOT"
-}
-EOF
-)
+if [ -z "${HYDRAMEDA_BRIDGE_TOKEN:-}" ]; then
+    echo "ERROR: HYDRAMEDA_BRIDGE_TOKEN is not set" >&2
+    exit 1
+fi
 
-curl -s -X POST -H "Content-Type: application/json" -d "$JSON_PAYLOAD" "$GATEWAY_URL"
+if [ -x "$REPO_ROOT/.venv/bin/python" ]; then
+    PYTHON_BIN="$REPO_ROOT/.venv/bin/python"
+else
+    PYTHON_BIN="$(command -v python3)"
+fi
+
+# Build JSON with a real encoder (no string interpolation -> no JSON injection)
+JSON_PAYLOAD=$("$PYTHON_BIN" -I -c 'import json,sys; print(json.dumps({"sender": sys.argv[1], "prompt": sys.argv[2], "repo_path": sys.argv[3]}))' \
+    "$SENDER" "$PROMPT" "$REPO_ROOT")
+
+# Token goes via a header read from stdin-config so it does not appear in the process list
+curl -sS -X POST -H "Content-Type: application/json" \
+    -K - --data-binary "$JSON_PAYLOAD" "$GATEWAY_URL" <<CURLCFG
+header = "X-Hydrameda-Token: ${HYDRAMEDA_BRIDGE_TOKEN}"
+CURLCFG
 echo ""

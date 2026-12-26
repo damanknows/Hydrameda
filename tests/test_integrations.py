@@ -72,6 +72,7 @@ def test_mcp_verified_worktree_merge_guard(tmp_path, monkeypatch):
     monkeypatch.setattr(mcp_srv, "WORKTREES_DIR", fake_wt_dir)
 
     target_export = tmp_path / "export"
+    monkeypatch.setenv("HYDRAMEDA_ALLOWED_REPOS", str(target_export))
 
     # Merge should fail without verified commit
     res = mcp_srv.merge_verified_worktree("test-unverified-task", str(target_export), force=False)

@@ -134,6 +134,21 @@ def test_multi_interrupt_specification_and_consolidation_lifecycle():
 # ============================================================================
 # 3. Test MCP Merge Restricted Destination & Path Safety
 # ============================================================================
+def _commit_verified_worktree(task_dir):
+    """Commits a SafeConsolidator-style verification record (the only accepted proof of verification)."""
+    import json
+    (task_dir / ".hydrameda_verification.json").write_text(json.dumps({
+        "task_id": task_dir.name,
+        "manifest_hash": "0" * 64,
+        "overall_status": "passed",
+    }))
+    subprocess.run(["git", "init", str(task_dir)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(task_dir), "config", "user.email", "test@test"], check=True)
+    subprocess.run(["git", "-C", str(task_dir), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(task_dir), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(task_dir), "commit", "-m", "feat: build"], check=True, capture_output=True)
+
+
 def test_mcp_merge_restricted_destination_blocked(tmp_path, monkeypatch):
     """Verifies that merge_verified_worktree rejects sensitive system destinations."""
     fake_wt_dir = tmp_path / "worktrees"
@@ -141,17 +156,17 @@ def test_mcp_merge_restricted_destination_blocked(tmp_path, monkeypatch):
     task_dir = fake_wt_dir / "task-sec-test"
     task_dir.mkdir()
     (task_dir / "module.py").write_text("def run(): pass\n")
-
-    # Mock git verified commit
-    subprocess.run(["git", "init", str(task_dir)], check=True, capture_output=True)
-    subprocess.run(["git", "-C", str(task_dir), "config", "user.email", "test@test"], check=True)
-    subprocess.run(["git", "-C", str(task_dir), "config", "user.name", "Test"], check=True)
-    subprocess.run(["git", "-C", str(task_dir), "add", "."], check=True)
-    subprocess.run(["git", "-C", str(task_dir), "commit", "-m", "feat: verified autonomous build"], check=True, capture_output=True)
+    _commit_verified_worktree(task_dir)
 
     monkeypatch.setattr(mcp_srv, "WORKTREES_DIR", fake_wt_dir)
 
-    # Restricted paths must be blocked
+    # Default allowlist (HYDRAMEDA_ROOT only) refuses system paths before anything else
+    monkeypatch.delenv("HYDRAMEDA_ALLOWED_REPOS", raising=False)
+    res_default = mcp_srv.merge_verified_worktree("task-sec-test", "/etc", force=False)
+    assert "outside HYDRAMEDA_ALLOWED_REPOS" in res_default
+
+    # Even with an over-broad allowlist, restricted system paths must still be blocked
+    monkeypatch.setenv("HYDRAMEDA_ALLOWED_REPOS", "/")
     for restricted in ("/etc", "/var/run", "/root", "/sys", "/proc"):
         res = mcp_srv.merge_verified_worktree("task-sec-test", restricted, force=False)
         assert "Security Error: Target directory" in res
@@ -166,14 +181,10 @@ def test_mcp_merge_valid_destination_success(tmp_path, monkeypatch):
     task_dir.mkdir()
     (task_dir / "module.py").write_text("def secret(): return 42\n")
     (task_dir / "test_module.py").write_text("from module import secret\ndef test_secret(): assert secret() == 42\n")
-
-    subprocess.run(["git", "init", str(task_dir)], check=True, capture_output=True)
-    subprocess.run(["git", "-C", str(task_dir), "config", "user.email", "test@test"], check=True)
-    subprocess.run(["git", "-C", str(task_dir), "config", "user.name", "Test"], check=True)
-    subprocess.run(["git", "-C", str(task_dir), "add", "."], check=True)
-    subprocess.run(["git", "-C", str(task_dir), "commit", "-m", "feat: verified autonomous build"], check=True, capture_output=True)
+    _commit_verified_worktree(task_dir)
 
     monkeypatch.setattr(mcp_srv, "WORKTREES_DIR", fake_wt_dir)
+    monkeypatch.setenv("HYDRAMEDA_ALLOWED_REPOS", str(tmp_path / "safe_export"))
 
     target_export = tmp_path / "safe_export"
     res = mcp_srv.merge_verified_worktree("task-merge-valid", str(target_export), module_rename="token_vault.py")
