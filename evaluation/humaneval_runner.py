@@ -37,11 +37,14 @@ class CandidateFailure(Exception):
 
 
 class _Proxy:
-    def __init__(self, entry_point: str, candidate_path: str, call_timeout: float, ready_timeout: float):
+    def __init__(self, entry_point: str, candidate_path: str, call_timeout: float, ready_timeout: float,
+                 max_response_bytes: int = 8_000_000, unlimited_int_digits: bool = False):
         self.call_timeout = call_timeout
+        self.max_response_bytes = max_response_bytes
         self.calls = 0
         self.proc = subprocess.Popen(
-            [sys.executable, "-I", "-B", CHILD, candidate_path, entry_point],
+            [sys.executable, "-I", "-B", CHILD, candidate_path, entry_point,
+             "unlimited-int-digits" if unlimited_int_digits else "default"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             close_fds=True, start_new_session=True,
         )
@@ -66,7 +69,7 @@ class _Proxy:
             if not chunk:
                 raise CandidateFailure("candidate process exited")
             self._buf += chunk
-            if len(self._buf) > 8_000_000:
+            if len(self._buf) > self.max_response_bytes:
                 raise CandidateFailure("candidate response too large")
         line, self._buf = self._buf.split(b"\n", 1)
         try:
@@ -127,13 +130,27 @@ def main() -> int:
     result = {"status": "FAIL", "detail": "", "calls": 0}
     proxy = None
     try:
+        if req.get("numpy_shim"):
+            # HumanEval+ tests import numpy for allclose(); the image has none. Load the trusted
+            # stdlib shim by explicit path into THIS process only (see np_shim.py).
+            import importlib.util
+            spec = importlib.util.spec_from_file_location(
+                "numpy", os.path.join(os.path.dirname(os.path.abspath(__file__)), "np_shim.py"))
+            assert spec is not None and spec.loader is not None
+            shim = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(shim)
+            sys.modules["numpy"] = shim
+        unlimited_ints = bool(req.get("unlimited_int_digits"))
+        if unlimited_ints:
+            sys.set_int_max_str_digits(0)
         ns: dict = {"__name__": "__humaneval_official__"}
         # Trusted official prompt helpers and test, inside the sandbox (never the generated code).
         exec(compile(req["prompt"], "<official-prompt>", "exec"), ns)  # noqa: S102
         exec(compile(req["test"], "<official-test>", "exec"), ns)  # noqa: S102
         check = ns["check"]
         proxy = _Proxy(req["entry_point"], req["candidate_path"],
-                       float(req.get("call_timeout", 10.0)), float(req.get("ready_timeout", 20.0)))
+                       float(req.get("call_timeout", 10.0)), float(req.get("ready_timeout", 20.0)),
+                       int(req.get("max_response_bytes", 8_000_000)), unlimited_ints)
         # Official harness semantics: it execs prompt + completion + test, so the entry-point name
         # refers to the candidate's implementation (e.g. HumanEval/33's check() calls sort_third()).
         ns[req["entry_point"]] = proxy

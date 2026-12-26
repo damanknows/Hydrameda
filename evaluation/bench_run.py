@@ -38,9 +38,17 @@ CODE_ROOT = HERE.parent
 sys.path.insert(0, str(CODE_ROOT))
 
 from evaluation.bench_meter import PRICES, Ledger
-from evaluation.humaneval_official import HUMANEVAL_SHA256, load_problems, score_code
+from evaluation.humaneval_official import (
+    HUMANEVAL_PLUS_INVALID,
+    HUMANEVAL_PLUS_SHA256,
+    HUMANEVAL_SHA256,
+    load_problems,
+    plus_limits,
+    score_code,
+)
 
 DATASET = CODE_ROOT / "benchmarks" / "official" / "humaneval" / "HumanEval.jsonl.gz"
+PLUS_DATASET = CODE_ROOT / "benchmarks" / "official" / "humanevalplus" / "HumanEvalPlus-OriginFmt.jsonl.gz"
 MODES = ("hydrameda", "baseline")
 DEFAULT_SETTINGS = {"temperature": 0.1, "timeout": 120.0}
 DRIVER_TIMEOUT_S = 1800
@@ -167,6 +175,24 @@ def summarize(rows: list[dict[str, Any]], manifest: dict[str, Any], ledger: dict
             "completion_tokens": sum((r.get("usage") or {}).get("completion_tokens", 0) for r in rs),
             "elapsed_s": round(sum(r.get("elapsed_s") or 0 for r in rs), 1),
         }
+        plus_rows = [r for r in scored if r.get("plus_status") not in (None, "SANDBOX_ERROR", "PLUS_INVALID")]
+        m["plus_scored"] = len(plus_rows)
+        m["plus_pass"] = sum(r["plus_status"] == "PASS" for r in plus_rows)
+        m["plus_sandbox_error"] = sum(r.get("plus_status") == "SANDBOX_ERROR" for r in scored)
+        m["plus_status_counts"] = {s: sum(r["plus_status"] == s for r in plus_rows)
+                                   for s in sorted({r["plus_status"] for r in plus_rows})}
+        if mode == "hydrameda":
+            for key, rs_ in (("plus", plus_rows),):
+                a_ = [r for r in rs_ if r["hydrameda_verdict"] == "ACCEPT"]
+                j_ = [r for r in rs_ if r["hydrameda_verdict"] == "REJECT"]
+                ta_ = sum(r[f"{key}_status"] == "PASS" for r in a_)
+                fr_ = sum(r[f"{key}_status"] == "PASS" for r in j_)
+                fa_, tr_ = len(a_) - ta_, len(j_) - fr_
+                m[f"{key}_confusion"] = {"accept_pass": ta_, "accept_fail": fa_, "reject_pass": fr_, "reject_fail": tr_}
+                m[f"{key}_false_accept_rate"] = round(fa_ / (fa_ + tr_), 4) if fa_ + tr_ else None
+                m[f"{key}_false_accept_ci95"] = wilson(fa_, fa_ + tr_)
+                m[f"{key}_false_reject_rate"] = round(fr_ / (fr_ + ta_), 4) if fr_ + ta_ else None
+                m[f"{key}_false_reject_ci95"] = wilson(fr_, fr_ + ta_)
         if mode == "hydrameda":
             acc = [r for r in scored if r["hydrameda_verdict"] == "ACCEPT"]
             rej = [r for r in scored if r["hydrameda_verdict"] == "REJECT"]
@@ -196,11 +222,49 @@ def summarize(rows: list[dict[str, Any]], manifest: dict[str, Any], ledger: dict
     return out
 
 
+PROBE_MIN_TPM = 10_000 + 8_192  # a ~10K-token request plus its max_tokens output reservation
+
+
+def probe(out: Path, model: str, ledger: Ledger, key: tuple[str, str | None], settings: dict[str, Any]) -> dict[str, Any]:
+    """One tiny metered call (counted in the cap) to check the account accepts calls and its limits."""
+    import litellm
+    from evaluation.bench_meter import MeteredCompletion
+    headers: dict[str, str] = {}
+
+    def transport(**kw: Any) -> Any:
+        resp = litellm.completion(**kw, api_key=key[1])
+        hidden = getattr(resp, "_hidden_params", {}) or {}
+        for h, v in (hidden.get("additional_headers") or {}).items():
+            if "ratelimit" in h.lower():
+                headers[h.lower()] = str(v)
+        return resp
+
+    meter = MeteredCompletion(transport, PRICES[model], ledger, settings, out / "probe_calls.jsonl")
+    res: dict[str, Any] = {"ok": False, "headers": headers}
+    try:
+        meter(model=model, messages=[{"role": "user", "content": "Reply with: ok"}], max_tokens=16)
+    except Exception as e:  # noqa: BLE001 - any probe failure stops the run before task spend
+        res["error_kind"] = meter.records[-1].error_kind if meter.records else type(e).__name__
+        res["error"] = str(e)[:300]
+        return res
+    tpm = [int(float(v)) for h, v in headers.items()
+           if "limit" in h and "token" in h and "minute" in h and v.replace(".", "", 1).isdigit()]
+    res["tokens_per_minute_limit"] = min(tpm) if tpm else None
+    res["fits_10k_request"] = bool(tpm) and min(tpm) >= PROBE_MIN_TPM
+    res["ok"] = res["fits_10k_request"]
+    if not tpm:
+        res["error"] = "provider returned no tokens-per-minute limit header; cannot confirm a 10K request fits"
+    res["usage"] = meter.totals()
+    return res
+
+
 def run(args: argparse.Namespace) -> int:
     out = Path(args.out).resolve()
     if out.is_relative_to(CODE_ROOT) and not args.allow_in_repo:
         raise SystemExit("run directory must be outside the Hydrameda repository")
     problems = load_problems(args.dataset, args.dataset_sha256)
+    # Secondary scorer only; never given to the driver (the model sees only the primary prompt).
+    plus = load_problems(args.plus_dataset, HUMANEVAL_PLUS_SHA256) if args.plus_dataset else {}
     manifest_path = out / "manifest.json"
     if args.resume:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -225,6 +289,8 @@ def run(args: argparse.Namespace) -> int:
             "modes": list(MODES) if args.mode == "both" else [args.mode],
             "task_ids": select_tasks(problems, args.sample, args.seed),
             "test_hooks": bool(args.test_hooks),
+            "secondary": {"name": "HumanEval+ (EvalPlus v0.1.10, OriginFmt)",
+                          "path": str(args.plus_dataset), "sha256": HUMANEVAL_PLUS_SHA256} if plus else None,
         }
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     ledger = Ledger(out / "ledger.json", float(manifest["cap_usd"]))
@@ -234,6 +300,13 @@ def run(args: argparse.Namespace) -> int:
     key = _provider_key(manifest["model"]) if not args.test_hooks else ("", None)
     if not args.test_hooks and not key[1]:
         raise SystemExit(f"{key[0]} is not set")
+    if not args.test_hooks and not (out / "probe.json").exists():
+        pr = probe(out, manifest["model"], ledger, key, manifest["settings"])
+        (out / "probe.json").write_text(json.dumps(pr, indent=2), encoding="utf-8")
+        print("probe:", json.dumps({k: v for k, v in pr.items() if k != "headers"}), flush=True)
+        if not pr["ok"]:
+            print("probe failed: stopping before any task call", flush=True)
+            return 4
     stop = False
     for official_id in manifest["task_ids"]:
         for mode in manifest["modes"]:
@@ -275,6 +348,7 @@ def run(args: argparse.Namespace) -> int:
                 "repair_count": (result or {}).get("repair_count", 0),
                 "usage": (result or {}).get("usage"), "elapsed_s": round(time.time() - t0, 2),
                 "official_status": None, "official_detail": None, "code_sha256": None,
+                "plus_status": None, "plus_detail": None,
             }
             if outcome == "SCORED":
                 # Hydrameda's verdict is final (driver exited). Only now run the official tests.
@@ -285,11 +359,16 @@ def run(args: argparse.Namespace) -> int:
                     row["outcome"], row["outcome_detail"] = "INFRA_ERROR", f"official scorer: {sc.detail}"
                 else:
                     row["official_status"], row["official_detail"] = sc.status, sc.detail[:300]
+                    if plus and official_id in HUMANEVAL_PLUS_INVALID:
+                        row["plus_status"], row["plus_detail"] = "PLUS_INVALID", HUMANEVAL_PLUS_INVALID[official_id]
+                    elif plus:
+                        sp = score_code(code, plus[official_id], plus_limits(), numpy_shim=True)
+                        row["plus_status"], row["plus_detail"] = sp.status, sp.detail[:300]
             with open(results_path, "a", encoding="utf-8") as fh:
                 fh.write(json.dumps(row) + "\n")
             rows.append(row)
             print(f"{official_id:16s} {mode:9s} {row['outcome']:11s} verdict={row['hydrameda_verdict']} "
-                  f"official={row['official_status']} cost=${(row['usage'] or {}).get('cost_usd', 0):.4f}", flush=True)
+                  f"official={row['official_status']} plus={row['plus_status']} cost=${(row['usage'] or {}).get('cost_usd', 0):.4f}", flush=True)
             if row["outcome"] == "BUDGET_STOP":
                 stop = True
                 break
@@ -314,6 +393,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seed", type=int, default=20261226)
     ap.add_argument("--dataset", type=Path, default=DATASET)
     ap.add_argument("--dataset-sha256", default=HUMANEVAL_SHA256)
+    ap.add_argument("--plus-dataset", type=lambda v: Path(v) if v else None, default=PLUS_DATASET,
+                    help="secondary HumanEval+ scorer; pass '' to disable")
     ap.add_argument("--driver-timeout", type=int, default=DRIVER_TIMEOUT_S)
     ap.add_argument("--allow-dirty", action="store_true", help="tests only")
     ap.add_argument("--allow-in-repo", action="store_true", help="tests only")

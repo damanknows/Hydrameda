@@ -25,6 +25,7 @@ from evaluation.bench_meter import (
     classify_error,
     worst_case_input_tokens,
 )
+from evaluation.humaneval_official import HUMANEVAL_PLUS_SHA256, load_problems
 from tests.test_humaneval_scorer import needs_sandbox
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,6 +40,7 @@ def _load() -> dict[str, Any]:
 
 
 PROBLEMS = _load()
+PLUS = load_problems(bench_run.PLUS_DATASET, HUMANEVAL_PLUS_SHA256) if bench_run.PLUS_DATASET.exists() else {}
 SEED, SAMPLE = 1, 2  # -> HumanEval/34 and HumanEval/145 (recorded in the manifest)
 
 
@@ -94,6 +96,10 @@ def test_end_to_end_structured_verdicts_and_no_leakage(tmp_path: Path) -> None:
     assert rows[(bad, "hydrameda")]["official_status"] == "FAIL"
     assert rows[(good, "baseline")]["official_status"] == "PASS"
     assert rows[(bad, "baseline")]["official_status"] == "FAIL"
+    # Secondary HumanEval+ score is recorded next to the primary one.
+    assert rows[(good, "hydrameda")]["plus_status"] == "PASS"
+    assert rows[(bad, "hydrameda")]["plus_status"] == "FAIL"
+    assert manifest["secondary"]["sha256"] == HUMANEVAL_PLUS_SHA256
     for r in rows.values():
         assert r["outcome"] == "SCORED" and r["usage"]["calls"] >= 1 and r["usage"]["cost_usd"] > 0
 
@@ -101,6 +107,7 @@ def test_end_to_end_structured_verdicts_and_no_leakage(tmp_path: Path) -> None:
     hyd = summary["modes"]["hydrameda"]
     assert hyd["confusion"] == {"accept_pass": 1, "accept_fail": 1, "reject_pass": 0, "reject_fail": 0}
     assert hyd["false_accept_rate"] == 1.0 and hyd["false_reject_rate"] == 0.0
+    assert hyd["plus_confusion"] == {"accept_pass": 1, "accept_fail": 1, "reject_pass": 0, "reject_fail": 0}
     assert summary["paired"] == {"tasks_scored_in_both": 2, "hydrameda_only_pass": 0,
                                  "baseline_only_pass": 0, "mcnemar_exact_p": None}
 
@@ -118,6 +125,21 @@ def test_end_to_end_structured_verdicts_and_no_leakage(tmp_path: Path) -> None:
             assert not any(t in seen for t in test_lines), f"official test line leaked for {tid}"
             assert body not in seen, f"canonical solution leaked for {tid}"
             assert "official_status" not in text and "HE-RESULT" not in text
+            assert "plus_status" not in text
+        # HumanEval+ (secondary scorer): no test helper, input list, expected output or solution.
+        pp = PLUS[tid]
+        plus_markers = ["def assertion(", "is_floats", "np.allclose", "inputs = [", "results = ["]
+        inputs_line = next(ln for ln in pp["test"].splitlines() if ln.strip().startswith("inputs = "))
+        results_line = next(ln for ln in pp["test"].splitlines() if ln.strip().startswith("results = "))
+        # 40-char windows from the HumanEval+ input and expected-output lists (the first window of
+        # each starts with the list itself, so it cannot coincide with docstring examples).
+        windows = [inputs_line.strip()[:40], results_line.strip()[:40],
+                   inputs_line[len(inputs_line) // 2:len(inputs_line) // 2 + 40]]
+        for c in calls:
+            seen = "\n".join(m["content"] for m in c["messages"])
+            assert not any(mk in seen for mk in plus_markers), f"HumanEval+ test text leaked for {tid}"
+            assert not any(w in seen for w in windows), f"HumanEval+ inputs/outputs leaked for {tid}"
+            assert pp["canonical_solution"].strip() not in seen, f"HumanEval+ solution leaked for {tid}"
     second = [c for c in calls if PROBLEMS[bad]["entry_point"] in json.dumps(c["messages"])]
     assert second and not any("MARKER-TASK-ONE-OUTPUT" in json.dumps(c["messages"]) for c in second), \
         "an earlier task's output reached a later task's prompt"
@@ -332,3 +354,33 @@ def test_prices_are_from_official_model_pages() -> None:
     for model, p in PRICES.items():
         assert p.model == model and p.input_per_m > 0 and p.output_per_m > 0
         assert p.source_url.startswith(("https://inference-docs.cerebras.ai/", "https://console.groq.com/docs/"))
+
+
+# --------------------------------------------------------------------------- pre-run probe
+def _fake_litellm(monkeypatch: pytest.MonkeyPatch, headers: dict[str, str] | None, exc: Exception | None = None) -> None:
+    from types import SimpleNamespace as N
+
+    import litellm
+
+    def completion(**kw: Any) -> Any:
+        if exc:
+            raise exc
+        r = N(choices=[N(message=N(content="ok"))], usage=N(prompt_tokens=12, completion_tokens=1))
+        r._hidden_params = {"additional_headers": headers or {}}
+        return r
+    monkeypatch.setattr(litellm, "completion", completion)
+
+
+@pytest.mark.parametrize("headers, exc, ok, kind", [
+    ({"x-ratelimit-limit-tokens-minute": "500000"}, None, True, None),
+    ({"x-ratelimit-limit-tokens-minute": "8000"}, None, False, None),          # cannot fit 10K
+    ({}, None, False, None),                                                    # unconfirmable
+    (None, type("APIError", (Exception,), {})("402 Payment required"), False, "billing"),
+])
+def test_probe_gates_the_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, headers, exc, ok, kind) -> None:
+    _fake_litellm(monkeypatch, headers, exc)
+    led = Ledger(tmp_path / "ledger.json", 0.99)
+    res = bench_run.probe(tmp_path, "cerebras/gpt-oss-120b", led, ("CEREBRAS_API_KEY", "k"), {"temperature": 0.1})
+    assert res["ok"] is ok and res.get("error_kind") == kind
+    snap = led.snapshot()
+    assert snap["calls"] == 1 and snap["spent_usd"] <= 0.0001  # counted in the same cap

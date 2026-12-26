@@ -32,7 +32,15 @@ from typing import Any
 HUMANEVAL_URL = "https://github.com/openai/human-eval/raw/master/data/HumanEval.jsonl.gz"
 HUMANEVAL_SHA256 = "b796127e635a67f93fb35c04f4cb03cf06f38c8072ee7cee8833d7bee06979ef"
 HARNESS_DIR = Path(__file__).resolve().parent
-RUNNER_FILES = ("humaneval_runner.py", "humaneval_child.py")
+RUNNER_FILES = ("humaneval_runner.py", "humaneval_child.py", "np_shim.py")
+
+# Secondary scorer: HumanEval+ (EvalPlus), same 164 problems with many more test inputs.
+# Original-format file so the same trusted runner executes its check(); see np_shim.py.
+HUMANEVAL_PLUS_VERSION = "v0.1.10"
+HUMANEVAL_PLUS_URL = ("https://github.com/evalplus/humanevalplus_release/releases/download/"
+                      "v0.1.10/HumanEvalPlus-OriginFmt.jsonl.gz")
+HUMANEVAL_PLUS_SHA256 = "daa7661c8189924068069b0872a440b491edb60f8bdf431d5957adc88d18bae5"
+HUMANEVAL_PLUS_LICENSE = "Apache-2.0 (https://github.com/evalplus/humanevalplus_release/blob/v0.1.10/LICENSE)"
 VERDICT_STATUSES = ("PASS", "FAIL", "WRONG_INTERFACE", "TIMEOUT", "MISSING_CODE", "SANDBOX_ERROR")
 
 
@@ -46,6 +54,8 @@ class SandboxLimits:
     call_timeout_s: float = 10.0
     ready_timeout_s: float = 20.0
     run_timeout_s: float = 90.0
+    max_response_bytes: int = 8_000_000
+    unlimited_int_digits: bool = False
 
 
 @dataclass
@@ -70,8 +80,26 @@ def load_problems(path: Path | str, expected_sha256: str = HUMANEVAL_SHA256) -> 
     return {r["task_id"]: r for r in rows}
 
 
-def score_code(code: str | None, problem: dict[str, Any], limits: SandboxLimits | None = None) -> ScoreResult:
-    """Scores one candidate module source against one official problem."""
+def plus_limits() -> SandboxLimits:
+    """HumanEval+: same isolation; longer run, larger replies and memory, exact big ints.
+
+    Needed by canonical solutions: /100 and /130 return >8 MB reprs, /83 and /139 return integers
+    above Python's 4300-digit str limit (benchmarks/rescore/2026-12-26/canonical_validation_plus.json)."""
+    return SandboxLimits(memory="1g", run_timeout_s=600.0, max_response_bytes=128_000_000,
+                         unlimited_int_digits=True)
+
+
+# Problems whose HumanEval+ check() fails for every solution, including the canonical one:
+# HumanEval/32: `assert _poly(*candidate(*inp), inp) <= 0.0001` unpacks the float result.
+# Scored as PLUS_INVALID (excluded from HumanEval+ counts), never as a candidate failure.
+HUMANEVAL_PLUS_INVALID = {"HumanEval/32": "dataset check() unpacks a float result (_poly(*candidate(*inp), inp))"}
+
+
+def score_code(code: str | None, problem: dict[str, Any], limits: SandboxLimits | None = None,
+               numpy_shim: bool = False) -> ScoreResult:
+    """Scores one candidate module source against one official problem.
+
+    numpy_shim=True for HumanEval+ problems (their check() imports numpy; see np_shim.py)."""
     if code is None or not code.strip():
         return ScoreResult(status="MISSING_CODE", detail="no saved code")
     lim = limits or SandboxLimits()
@@ -98,6 +126,9 @@ def score_code(code: str | None, problem: dict[str, Any], limits: SandboxLimits 
             "candidate_path": "/cand/candidate.py",
             "call_timeout": lim.call_timeout_s,
             "ready_timeout": lim.ready_timeout_s,
+            "numpy_shim": bool(numpy_shim),
+            "max_response_bytes": lim.max_response_bytes,
+            "unlimited_int_digits": lim.unlimited_int_digits,
         })
         cmd = [
             "docker", "run", "--rm", "-i", "--name", name,

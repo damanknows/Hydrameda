@@ -15,6 +15,8 @@ import sys
 
 def main() -> None:
     cand_path, entry = sys.argv[1], sys.argv[2]
+    if len(sys.argv) > 3 and sys.argv[3] == "unlimited-int-digits":
+        sys.set_int_max_str_digits(0)  # HumanEval+ expects exact big-int results (e.g. /83, /139)
     proto = os.fdopen(os.dup(1), "w", buffering=1, encoding="utf-8")
     devnull = os.open(os.devnull, os.O_WRONLY)
     os.dup2(devnull, 1)  # candidate prints go nowhere

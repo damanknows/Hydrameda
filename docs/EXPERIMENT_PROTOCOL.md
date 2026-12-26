@@ -1,8 +1,8 @@
 # Experiment protocol: Hydrameda on HumanEval (official tests)
 
-Status: **protocol frozen, not yet run.** The 10-task pilot was stopped before any model call on
-2026-12-26 because neither account could take the run (§9). No result in this document comes from
-the new runner with a real model.
+Status: **amended 2026-12-26 before the pilot** to add HumanEval+ as a secondary scorer (§5a).
+The pilot version is the commit that adds §5a (`git log -1 --format=%H -- docs/EXPERIMENT_PROTOCOL.md`).
+Pilot results, if any, are in §12.
 
 ## 1. Question
 
@@ -73,6 +73,7 @@ WRONG_INTERFACE, TIMEOUT or MISSING_CODE. SANDBOX_ERROR is treated as INFRA_ERRO
 | Official pass rate | official PASS ÷ scored, per condition |
 | False accept rate | Hydrameda ACCEPT and official not-PASS ÷ official not-PASS |
 | False reject rate | Hydrameda REJECT and official PASS ÷ official PASS |
+| Official status values | PASS, FAIL, WRONG_INTERFACE, TIMEOUT, MISSING_CODE (all but PASS count as failure); HumanEval+ adds PLUS_INVALID (excluded) |
 | Cost | Σ provider-reported usage × official price; calls without usage, or failures that may have been billed, are charged at their worst case |
 | Time | wall-clock per task including verification; official scoring time excluded |
 
@@ -82,6 +83,56 @@ A Hydrameda REJECT with no code is official MISSING_CODE, which counts as not-PA
 Hydrameda-vs-baseline comparison on the same tasks, report the discordant pairs and an exact McNemar test.
 With 164 tasks, a ±7 percentage-point interval is typical near 50%. The false-accept rate's denominator is the
 number of official failures, which may be small, and its interval must be reported with it.
+
+## 5a. Secondary scorer: HumanEval+ (added before the pilot)
+
+* **Dataset:** EvalPlus `HumanEvalPlus-OriginFmt.jsonl.gz`, release v0.1.10, SHA-256
+  `daa7661c8189924068069b0872a440b491edb60f8bdf431d5957adc88d18bae5`, Apache-2.0, vendored in
+  `benchmarks/official/humanevalplus/`. It covers the same 164 problems with many more test inputs.
+* **Role:** the original HumanEval tests stay **primary**; HumanEval+ is **secondary**. Both run on the
+  identical saved code, after Hydrameda's verdict is final, in the same sandbox.
+* **Limits:** HumanEval+ needs a 600 s run limit, 1 GB memory, 128 MB replies and exact big integers.
+  Its tests import numpy, which the image lacks, so the trusted runner loads `evaluation/np_shim.py`
+  (`allclose` only, no broadcasting, so stricter than numpy).
+* **Validation:** 163/164 canonical solutions pass
+  (`benchmarks/rescore/2026-12-26/canonical_validation_plus.json`). `HumanEval/32` fails for every solution,
+  because the dataset's `check()` unpacks a float (`_poly(*candidate(*inp), inp)`). It is recorded as
+  `PLUS_INVALID` and excluded from HumanEval+ counts. Original HumanEval canonical solutions still pass
+  164/164 with the amended runner.
+* **Leakage:** the model never sees HumanEval+ data. The driver only receives the original prompt.
+  The leak test also checks HumanEval+ helper code, input and expected-output lists, and the canonical
+  solution (mutation-checked).
+
+**Definitions, per scorer S ∈ {HumanEval, HumanEval+}** (over tasks SCORED under S):
+
+| | S = PASS | S ≠ PASS |
+|---|---|---|
+| Hydrameda ACCEPT | true accept | **false accept** |
+| Hydrameda REJECT | **false reject** | true reject |
+
+* False accept rate(S) = false accepts ÷ (tasks with S ≠ PASS).
+* False reject rate(S) = false rejects ÷ (tasks with S = PASS).
+* A task can be a true accept under HumanEval and a false accept under HumanEval+. Such cases are reported
+  individually, since they are exactly the weak-test cases HumanEval+ exists to catch.
+
+**How many official failures a useful interval needs.** The false-accept rate's denominator is the
+number of officially failing solutions, not 164. Wilson 95% half-widths (`bench_run.wilson`):
+
+| Official failures | true rate ≈ 10% | ≈ 30% | ≈ 50% |
+|---|---|---|---|
+| 8 | ±0.22 | ±0.26 | ±0.28 |
+| 20 | ±0.14 | ±0.19 | ±0.20 |
+| 30 | ±0.11 | ±0.16 | ±0.17 |
+| 60 | ±0.08 | ±0.11 | ±0.12 |
+| 100 | ±0.06 | ±0.09 | ±0.10 |
+
+* **≥ 30 official failures** are needed for a half-width near ±0.15, which is the minimum this protocol
+  calls useful. **≥ 60** give about ±0.10.
+* At a ~95% pass rate, 164 tasks yield only ~8 failures, so the result would be uninformative (±0.22–0.28).
+  HumanEval+ typically lowers pass rates by several points, which adds failures. If even HumanEval+ yields
+  fewer than 30, the false-accept rate is reported as "insufficient failures", with its interval, and no
+  rate is claimed.
+* The same rule applies to the false-reject rate, whose denominator is the number of official passes.
 
 ## 6. Infrastructure errors
 
@@ -100,6 +151,10 @@ number of official failures, which may be small, and its interval must be report
 * Before each call, the worst-case cost (every input byte counted as a token, plus `max_tokens` output, at the
   official price) is reserved in a file-locked ledger shared by all task processes. A call that would exceed
   the cap is refused unsent, and the run stops with BUDGET_STOP.
+* Before the first task, `bench_run.probe` makes one 16-token call charged to the same ledger. It stops the
+  run (exit 4) on any error, including HTTP 402, or if the provider's tokens-per-minute limit header is
+  missing or below 18,192 (a 10K request plus its 8,192-token output reservation).
+* Pilot cap: $0.99 total, probe included.
 * Prices come from the official model pages, read 2026-12-26 (`evaluation/bench_meter.PRICES`):
   * Cerebras gpt-oss-120b: $0.35/M input, $0.75/M output (<https://inference-docs.cerebras.ai/models/openai-oss>).
   * Groq gpt-oss-120b: $0.33/M input, $0.71/M output (<https://console.groq.com/docs/model/openai/gpt-oss-120b>).
@@ -143,7 +198,7 @@ Saved code from the historical runs, scored offline against the official tests. 
 ## 11. Commands
 
 ```bash
-.venv/bin/python evaluation/bench_run.py --out ~/hydrameda-bench/pilot-<date> --model cerebras/gpt-oss-120b --cap-usd 1 --sample 10 --seed 20261226
+.venv/bin/python evaluation/bench_run.py --out ~/hydrameda-bench/pilot-<date> --model cerebras/gpt-oss-120b --cap-usd 0.99 --sample 10 --seed 20261226
 ```
 ```bash
 .venv/bin/python evaluation/bench_run.py --out ~/hydrameda-bench/pilot-<date> --resume --retry-infra
