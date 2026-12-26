@@ -94,12 +94,14 @@ Isolated patch application and safe repository modifications are provided by `co
 
 | Feature | Status | Evidence |
 |---|---|---|
-| 7 tools | Implemented | `mcp_server/server.py`; live `user-hydrameda` namespace |
+| 9 MCP tools (`Hydrameda-Brain`) | Implemented | `mcp_server/server.py` (6 read-only tools in `coding_agent`, the default; 9 only with explicit `HYDRAMEDA_MCP_PROFILE=full`) |
 | stdio + SSE | Implemented | `--sse` vs default stdio |
-| `mcp` package | Implemented | `MCPServer as FastMCP` under mcp 2.3.0 |
+| `mcp` package | Implemented | `MCPServer as FastMCP` fallback under `mcp==2.3.0` |
 | Fatal error on missing MCP library | Implemented | Exits with install guidance instead of dummy silent stub |
 | Worktree verification badge & filter | Implemented | `list_verified_worktrees(verified_only=...)` |
 | Portable wrappers `hydrameda`, `hydrameda-merge`, `hydrameda-voice` | Implemented | `scripts/hydrameda`, `scripts/hydrameda-merge`, `scripts/hydrameda-voice` in repo |
+| OpenCode MCP bridge & scoping | Implemented | `opencode.json` (`opencode v2.4.3`, `mcp.servers.hydrameda`, `HYDRAMEDA_ALLOWED_REPOS`); see [OPENCODE_INTEGRATION.md](OPENCODE_INTEGRATION.md) |
+| LangGraph → OpenCode coding adapter | Missing | Planned `opencode_adapter.py` dispatch in `langgraph_engine/graph.py` not yet implemented |
 
 ---
 
@@ -158,3 +160,21 @@ Isolated patch application and safe repository modifications are provided by `co
 | No human interrupt | **Resolved.** Native LangGraph `interrupt(...)` in `approval_gate`. |
 | Auto git commit + MCP copy | Commits only on verified pass; MCP merge enforces verified commits. |
 | `~/hydrameda` assumption | **Resolved.** `HYDRAMEDA_ROOT` environment variable supported across all modules. |
+
+---
+
+## 2026-12-26 audit remediation
+
+See [AUDIT_REPORT_2026-12-26.md](AUDIT_REPORT_2026-12-26.md). Tests: `tests/test_security_boundaries.py`.
+
+| Change | Status |
+|---|---|
+| Agent file names restricted to `[A-Za-z0-9_.-]`; harness-control files (`conftest.py`, `sitecustomize.py`, `pytest.ini`, `pyproject.toml`, `*.pth`, `.hydrameda_verification.json`, …) not agent-writable | Implemented |
+| Verification targets validated and shell-quoted before reaching the sandbox | Implemented |
+| MCP default profile `coding_agent`; fail closed on unknown profile or unsupported tool removal | Implemented |
+| Hermes bridge requires `X-Hydrameda-Token` (`HYDRAMEDA_BRIDGE_TOKEN`), `application/json`, ≤64 KiB, `repo_path` in allowlist | Implemented |
+| Worktree provisioning refuses an existing `hydrameda/<task>` branch (no more `git branch -D`) | Implemented |
+| SafeConsolidator stages only manifest paths and the record, re-checks content bytes, refuses merge into a dirty main tree | Implemented |
+| Test suite isolated from live worktrees, branches, vault, LanceDB and experience store | Implemented |
+| LangGraph → OpenCode execution adapter | Missing |
+| bwrap sandbox backend (Docker is the active sandbox) | Missing |
