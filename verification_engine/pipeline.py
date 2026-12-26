@@ -1,9 +1,11 @@
 """Independent Verification Pipeline executing the 8 required deterministic checks."""
 import re
 import shlex
+import subprocess
 import time
 from pathlib import Path, PurePosixPath
 
+from code_engine.import_shadowing import ShadowChecker
 from code_engine.patch_validator import (
     HARNESS_CONTROL_FILES,
     HARNESS_CONTROL_SUFFIXES,
@@ -42,6 +44,21 @@ def _unsafe_target_files(target_files: list[str] | None) -> list[str]:
     return unsafe
 
 
+def _new_files_in_worktree(wt: Path) -> list[str]:
+    """Untracked and added-vs-HEAD files in a git worktree ([] when not a git work tree)."""
+    out: list[str] = []
+    for cmd in (["ls-files", "--others", "--exclude-standard"],
+                ["diff", "--name-only", "--diff-filter=A", "HEAD"]):
+        try:
+            res = subprocess.run(["git", "-C", str(wt), *cmd], capture_output=True, text=True,
+                                 check=False, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if res.returncode == 0:
+            out.extend(line for line in res.stdout.splitlines() if line)
+    return out
+
+
 def _sandbox_path(rel: str) -> str:
     """Maps a validated relative path to a shell-quoted path inside the sandbox copy."""
     return shlex.quote(f"/tmp/work/{PurePosixPath(rel).as_posix()}")
@@ -77,6 +94,23 @@ class VerificationPipeline:
                     "Verification refused: target file paths contain characters outside "
                     f"[A-Za-z0-9_.-] or traversal components: {unsafe}"
                 ),
+            )
+            return self._build_report(task_id, checks, total_start)
+
+        # Phase 0b: Refuse import shadowing before any code runs (same policy as PatchValidator).
+        # Covers target files and every file that is new relative to the worktree's HEAD.
+        candidates = sorted(set(target_files or []) | set(_new_files_in_worktree(wt)))
+        shadow = ShadowChecker.for_repo(wt).check_paths(candidates) if candidates else []
+        if shadow:
+            detail = "; ".join(str(v) for v in shadow)
+            checks[CheckName.AST_STRUCTURE.value] = CheckResult(
+                name=CheckName.AST_STRUCTURE.value,
+                status=CheckStatus.FAILED,
+                exit_code=126,
+                stderr=f"Import shadowing rejected: {detail}",
+                diagnostic=f"Verification refused: generated files shadow real modules: {detail}",
+                metadata={"rejection": "import_shadowing",
+                          "violations": [v.__dict__ for v in shadow]},
             )
             return self._build_report(task_id, checks, total_start)
 

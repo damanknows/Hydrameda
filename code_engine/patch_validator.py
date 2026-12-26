@@ -21,6 +21,7 @@ import re
 from pathlib import Path
 
 from .change_manifest import ChangeManifest, FileChange, FileOperation
+from .import_shadowing import ShadowChecker
 
 PROTECTED_PATHS = {
     ".git", ".env", ".env.local", "docker-compose.yml", "Dockerfile.verifier",
@@ -64,6 +65,24 @@ class PatchValidator:
         if not self.target_worktree.exists():
             raise FileNotFoundError(f"Target worktree not found: {self.target_worktree}")
         self.allow_delete = allow_delete
+        self._shadow_checker: ShadowChecker | None = None
+
+    @property
+    def shadow_checker(self) -> ShadowChecker:
+        if self._shadow_checker is None:
+            self._shadow_checker = ShadowChecker.for_repo(self.target_worktree)
+        return self._shadow_checker
+
+    def check_import_shadowing(self, rel_path: str, pending: set[str] | None = None) -> None:
+        """Rejects a path that is new relative to the repo baseline and would shadow a stdlib,
+        installed, declared or well-known third-party module (see code_engine.import_shadowing)."""
+        checker = self.shadow_checker
+        rel = Path(rel_path.strip()).as_posix()
+        if checker.exists_at_baseline(rel):
+            return
+        violation = checker.check_new_file(rel, pending)
+        if violation:
+            raise ValidationError(f"Import shadowing is prohibited: {violation}")
 
     def validate_path_safety(self, rel_path: str) -> Path:
         """Enforces path traversal protection, symlink escape protection, and allowed-path boundaries.
@@ -150,19 +169,23 @@ class PatchValidator:
 
         return target_file
 
-    def validate_change(self, change: FileChange) -> Path:
+    def validate_change(self, change: FileChange, pending: set[str] | None = None) -> Path:
         """Validates a single FileChange against security and consistency rules.
         
         Returns the verified resolved Path.
         """
         target_path = self.validate_path_safety(change.file_path)
         exists = target_path.exists()
+        if change.operation in (FileOperation.CREATE, FileOperation.MODIFY):
+            self.check_import_shadowing(change.file_path, pending)
 
         if change.operation == FileOperation.CREATE:
             parts = Path(change.file_path).parts
             top_part = parts[0].replace(".py", "") if parts else ""
             stem = Path(change.file_path).stem
-            if top_part in PROTECTED_SHADOW_PACKAGES or (len(parts) == 1 and stem in PROTECTED_SHADOW_PACKAGES):
+            if (top_part in PROTECTED_SHADOW_PACKAGES or (len(parts) == 1 and stem in PROTECTED_SHADOW_PACKAGES)) and not (
+                    self.shadow_checker.exists_at_baseline(parts[0])  # repo already owns this name
+                ):
                 raise ValidationError(
                     f"Creating fake or shadowing third-party package/module '{change.file_path}' is strictly prohibited."
                 )
@@ -203,6 +226,6 @@ class PatchValidator:
         """Validates all changes in a manifest. Returns list of verified target paths or raises ValidationError."""
         verified_paths = []
         for change in manifest.changes:
-            self.validate_change(change)
+            self.validate_change(change, pending={Path(c.file_path).as_posix() for c in manifest.changes})
             verified_paths.append(change.file_path)
         return verified_paths
