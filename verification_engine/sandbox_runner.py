@@ -107,7 +107,12 @@ class SecurityError(Exception):
 
 
 class SandboxRunner:
-    """Executes commands inside a secure, rootless, network-isolated container."""
+    """Executes commands in a hardened, network-isolated Docker container.
+
+    The container runs as a non-root user (10001) with --cap-drop ALL, --read-only,
+    no-new-privileges and resource limits. The host Docker daemon is NOT assumed to be rootless
+    (on the reference host it runs as root); see get_host_isolation_metadata().
+    """
 
     def __init__(self, config: SandboxConfig | None = None):
         self.config = config or SandboxConfig()

@@ -11,7 +11,7 @@ Decomposed 12-Node Architecture:
  6. task_router        - Routes between isolated execution and cancellation
  7. worktree_builder   - Provisions isolated Git worktree branch
  8. code_builder       - Generates module & test code with deterministic import healing
- 9. sandbox_verifier   - Rootless Docker verification (Ruff + Mypy + Bandit + Pytest)
+ 9. sandbox_verifier   - Docker verification, non-root container on a root dockerd (Ruff + Mypy + Bandit + Pytest)
 10. error_analyzer     - Neuro-symbolic failure diagnosis & test traceback extraction
 11. repair_agent       - Targeted self-healing repair loop (maximum 3 attempts)
 12. consolidator       - Memory persistence, Git commit, Obsidian report & LanceDB sync

@@ -30,7 +30,7 @@ The orchestration engine was upgraded to a 12-node cyclic neuro-symbolic archite
 | 6. `task_router` | Execution & error router | Implemented | Routes to worktree or cancels gracefully on rejection/error |
 | 7. `worktree_builder` | Isolated Git worktree provisioner | Implemented | `create_isolated_worktree(repo_path, task_id)` |
 | 8. `code_builder` | Code & test generation | Implemented | `call_llm("hybrid-coder", ...)`, `heal_module_imports()` |
-| 9. `sandbox_verifier` | Independent Deterministic Sandbox Verification | Implemented | `verification_engine.VerificationPipeline`: 8 checks (Syntax, AST, Import, Ruff, Mypy, Bandit, Pytest, Dependency Security); rootless `--network none`, `--cap-drop ALL`, tmpfs |
+| 9. `sandbox_verifier` | Independent Deterministic Sandbox Verification | Implemented | `verification_engine.VerificationPipeline`: 8 checks (Syntax, AST, Import, Ruff, Mypy, Bandit, Pytest, Dependency Security); non-root container (UID 10001) on a root-owned dockerd, `--network none`, `--cap-drop ALL`, `--read-only`, tmpfs |
 | 10. `error_analyzer` | Neuro-symbolic failure diagnosis | Implemented | Categorizes syntax, import, type, security, and assertion errors |
 | 11. `repair_agent` | Targeted self-healing repair loop | Implemented | Max 3 repair attempts (`repair_count <= 3`), targeted prompt |
 | 12. `consolidator` | Memory, Git commit, Obsidian report | Implemented | Commits on verified pass only; syncs LanceDB & vault |
