@@ -4,7 +4,7 @@ services:
     container_name: hydrameda-litellm
     restart: unless-stopped
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     env_file:
       - .env
     volumes:
@@ -26,7 +26,7 @@ services:
     container_name: hydrameda-n8n
     restart: unless-stopped
     ports:
-      - "5678:5678"
+      - "127.0.0.1:5678:5678"
     security_opt:
       - no-new-privileges:true
     environment:

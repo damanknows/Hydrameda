@@ -156,41 +156,69 @@ class VerificationPipeline:
             primary_res = checks.get(primary_fail_name)
             raw_diag = primary_res.diagnostic if primary_res else "Verification failed"
 
-            # Categorize failure for error_analyzer and repair_agent
-            category_map = {
-                CheckName.SYNTAX.value: "SYNTAX_ERROR",
-                CheckName.AST_STRUCTURE.value: "SECURITY_ERROR",
-                CheckName.IMPORT_RESOLUTION.value: "IMPORT_ERROR",
-                CheckName.RUFF.value: "SYNTAX_ERROR",
-                CheckName.MYPY.value: "TYPE_ERROR",
-                CheckName.BANDIT.value: "SECURITY_ERROR",
-                CheckName.PYTEST.value: "ASSERTION_FAILURE",
-                CheckName.DEPENDENCY_SECURITY.value: "SECURITY_ERROR"
+            # Prioritize Docker / container infrastructure errors over code categories
+            infra_causes = {
+                name: res.metadata["infra_cause"]
+                for name, res in checks.items()
+                if res.status == CheckStatus.FAILED and isinstance(res.metadata, dict) and res.metadata.get("infra_cause")
             }
-            cat = category_map.get(primary_fail_name, "RUNTIME_ERROR")
-
-            # Extract failing pytest test function names if applicable
-            failing_tests = []
-            if primary_fail_name == CheckName.PYTEST.value and primary_res:
-                failing_tests = re.findall(r"FAILED\s+[^\s:]+::([a-zA-Z0-9_]+)", primary_res.stdout or primary_res.stderr)
-
-            guidance_map = {
-                "SYNTAX_ERROR": "Fix syntax/indentation errors. Validate proper colon usage and matching parentheses.",
-                "IMPORT_ERROR": "Ensure all imported symbols exist in module.py and are exported. Use standard library modules only.",
-                "TYPE_ERROR": "Ensure return types and parameter annotations match mypy strict checking.",
-                "SECURITY_ERROR": "Eliminate forbidden functions (eval/exec) and hardcoded secrets.",
-                "ASSERTION_FAILURE": "Carefully trace logic and boundary conditions asserted in the failing unit tests.",
-                "RUNTIME_ERROR": "Inspect traceback carefully and eliminate unexpected exceptions."
+            cleanup_failures = {
+                name: res.metadata.get("cleanup_error")
+                for name, res in checks.items()
+                if isinstance(res.metadata, dict) and res.metadata.get("cleanup_status") == "failed"
             }
+
+            failing_tests: list[str] = []
+            if infra_causes:
+                infra_check_name = next(iter(infra_causes))
+                infra_res = checks[infra_check_name]
+                infra_cause = infra_causes[infra_check_name]
+                cat = "INFRASTRUCTURE_ERROR"
+                primary_fail_name = infra_check_name
+                raw_diag = (infra_res.diagnostic if infra_res else None) or raw_diag
+                guidance = (
+                    f"Docker verifier infrastructure error ({infra_cause}). "
+                    "Verify Docker daemon health, hydrameda-verifier:latest image, and container permissions."
+                )
+            else:
+                # Categorize failure for error_analyzer and repair_agent
+                category_map = {
+                    CheckName.SYNTAX.value: "SYNTAX_ERROR",
+                    CheckName.AST_STRUCTURE.value: "SECURITY_ERROR",
+                    CheckName.IMPORT_RESOLUTION.value: "IMPORT_ERROR",
+                    CheckName.RUFF.value: "SYNTAX_ERROR",
+                    CheckName.MYPY.value: "TYPE_ERROR",
+                    CheckName.BANDIT.value: "SECURITY_ERROR",
+                    CheckName.PYTEST.value: "ASSERTION_FAILURE",
+                    CheckName.DEPENDENCY_SECURITY.value: "SECURITY_ERROR"
+                }
+                cat = category_map.get(primary_fail_name, "RUNTIME_ERROR")
+
+                # Extract failing pytest test function names if applicable
+                if primary_fail_name == CheckName.PYTEST.value and primary_res:
+                    failing_tests = re.findall(r"FAILED\s+[^\s:]+::([a-zA-Z0-9_]+)", primary_res.stdout or primary_res.stderr)
+
+                guidance_map = {
+                    "SYNTAX_ERROR": "Fix syntax/indentation errors. Validate proper colon usage and matching parentheses.",
+                    "IMPORT_ERROR": "Ensure all imported symbols exist in module.py and are exported. Use standard library modules only.",
+                    "TYPE_ERROR": "Ensure return types and parameter annotations match mypy strict checking.",
+                    "SECURITY_ERROR": "Eliminate forbidden functions (eval/exec) and hardcoded secrets.",
+                    "ASSERTION_FAILURE": "Carefully trace logic and boundary conditions asserted in the failing unit tests.",
+                    "RUNTIME_ERROR": "Inspect traceback carefully and eliminate unexpected exceptions."
+                }
+                guidance = guidance_map.get(cat, "Resolve verification errors while preserving working code.")
+                infra_cause = None
 
             diagnostics = {
                 "failed_check": primary_fail_name,
                 "category": cat,
                 "diagnostic": raw_diag,
                 "failing_tests": failing_tests,
-                "actionable_guidance": guidance_map.get(cat, "Resolve verification errors while preserving working code."),
+                "actionable_guidance": guidance,
                 "failed_checks_list": failed_checks,
-                "skipped_checks_list": skipped_checks
+                "skipped_checks_list": skipped_checks,
+                "infra_cause": infra_cause,
+                "cleanup_failures": cleanup_failures,
             }
 
         return VerificationReport(

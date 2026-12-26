@@ -1,8 +1,10 @@
 """Secure isolated sandbox execution runner."""
 import json
 import logging
+import re
 import subprocess
 import time
+import uuid
 
 logger = logging.getLogger(__name__)
 from collections.abc import Callable
@@ -10,7 +12,35 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from verification_engine.models import CheckName, CheckResult, CheckStatus
+from verification_engine.models import CheckName, CheckResult, CheckStatus, InfraErrorCategory
+
+try:
+    from hydra_router.exceptions import redact_credentials
+except ImportError:
+    def redact_credentials(text: str) -> str:
+        """Fallback secret redactor when hydra_router is not on sys.path."""
+        redacted = str(text or "")
+        for pat, repl in (
+            (r"sk-[a-zA-Z0-9_\-]{16,}", "[REDACTED_API_KEY]"),
+            (r"gsk_[a-zA-Z0-9_\-]{16,}", "[REDACTED_API_KEY]"),
+            (r"csk-[a-zA-Z0-9_\-]{16,}", "[REDACTED_API_KEY]"),
+            (r"AIza[0-9A-Za-z\-_]{20,}", "[REDACTED_API_KEY]"),
+            (r"(Bearer\s+)[a-zA-Z0-9_\-\.]{12,}", r"\1[REDACTED_BEARER_TOKEN]"),
+        ):
+            redacted = re.sub(pat, repl, redacted, flags=re.IGNORECASE)
+        return redacted
+
+
+def _bound_and_redact(text: str, max_lines: int = 40, max_chars: int = 8192) -> str:
+    """Bounds output length and redacts credentials before retaining diagnostics."""
+    if not text:
+        return ""
+    redacted = redact_credentials(text)
+    lines = redacted.splitlines()[-max_lines:]
+    bounded = "\n".join(lines)
+    if len(bounded) > max_chars:
+        bounded = bounded[-max_chars:]
+    return bounded
 
 
 @dataclass
@@ -158,9 +188,9 @@ class SandboxRunner:
             f"{command}"
         )
 
-        container_name = f"hydrameda-verify-{int(time.time()*1000)%1000000}"
+        container_name = f"hydrameda-verify-{uuid.uuid4().hex[:12]}"
         cmd = [
-            "docker", "run", "--rm",
+            "docker", "run",
             "--name", container_name,
             "--network", self.config.network,
             "--cap-drop", "ALL",
@@ -182,64 +212,243 @@ class SandboxRunner:
             full_script
         ])
 
+        container_state: dict[str, Any] | None = None
+        cleanup_info: dict[str, Any] = {"cleanup_status": "pending", "cleanup_error": None}
+        result: CheckResult
+
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
             duration_ms = (time.perf_counter() - start_t) * 1000.0
+            stdout_redacted = redact_credentials(proc.stdout or "")
+            stderr_redacted = redact_credentials(proc.stderr or "")
             status = CheckStatus.PASSED if proc.returncode == 0 else CheckStatus.FAILED
 
-            diag = None
+            infra_cause: InfraErrorCategory | None = None
             if proc.returncode != 0:
-                combined = (proc.stdout + "\n" + proc.stderr).strip()
-                diag = "\n".join(combined.splitlines()[-40:]) if combined else f"Exit code {proc.returncode}"
+                container_state = self._inspect_container_state(container_name)
+                infra_cause = self._classify_infra_failure(
+                    returncode=proc.returncode,
+                    stdout=stdout_redacted,
+                    stderr=stderr_redacted,
+                    container_state=container_state,
+                    host_timed_out=False,
+                )
 
-            return CheckResult(
+            infra_diag: str | None = None
+            if proc.returncode != 0:
+                combined = (stdout_redacted + "\n" + stderr_redacted).strip()
+                infra_diag = _bound_and_redact(combined) if combined else f"Exit code {proc.returncode}"
+
+            metadata: dict[str, Any] = {"container_name": container_name}
+            if container_state is not None:
+                metadata["container_state"] = container_state
+            if infra_cause is not None:
+                metadata["infra_cause"] = infra_cause.value
+
+            result = CheckResult(
                 name=name_str,
                 status=status,
                 exit_code=proc.returncode,
-                stdout=proc.stdout,
-                stderr=proc.stderr,
+                stdout=_bound_and_redact(stdout_redacted, max_lines=200, max_chars=32768),
+                stderr=_bound_and_redact(stderr_redacted, max_lines=100, max_chars=16384),
                 duration_ms=duration_ms,
-                diagnostic=diag
+                diagnostic=infra_diag,
+                metadata=metadata,
             )
 
-        except subprocess.TimeoutExpired:
-            # Enforce clean container termination and complete removal on timeout
+        except subprocess.TimeoutExpired as exc:
             duration_ms = (time.perf_counter() - start_t) * 1000.0
             try:
-                subprocess.run(["docker", "kill", container_name], capture_output=True, check=False)
-            except (subprocess.SubprocessError, OSError) as exc:
-                logger.debug("docker kill failed: %s", exc)
-            try:
-                subprocess.run(["docker", "rm", "-f", container_name], capture_output=True, check=False)
-            except (subprocess.SubprocessError, OSError) as exc:
-                logger.debug("docker rm failed: %s", exc)
-            return CheckResult(
+                subprocess.run(["docker", "kill", container_name], capture_output=True, text=True, timeout=5, check=False)
+            except (subprocess.SubprocessError, OSError) as kill_exc:
+                logger.debug("docker kill failed: %s", kill_exc)
+            raw_out = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout if isinstance(exc.stdout, str) else "")
+            raw_err = exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr if isinstance(exc.stderr, str) else "")
+            metadata = {
+                "container_name": container_name,
+                "infra_cause": InfraErrorCategory.VERIFICATION_TIMEOUT.value,
+            }
+            result = CheckResult(
                 name=name_str,
                 status=CheckStatus.FAILED,
                 exit_code=124,
-                stderr=f"Execution timed out after {timeout} seconds",
+                stdout=_bound_and_redact(raw_out, max_lines=100, max_chars=16384),
+                stderr=_bound_and_redact(f"Execution timed out after {timeout} seconds\n{raw_err}".strip()),
                 duration_ms=duration_ms,
-                diagnostic=f"Sandbox execution timed out ({timeout}s limit exceeded)"
+                diagnostic=f"Sandbox execution timed out ({timeout}s limit exceeded)",
+                metadata=metadata,
             )
         except Exception as e:  # noqa: BLE001 - Sandbox runner catches arbitrary execution exceptions
-            # Enforce container cleanup on unexpected exceptions as well
             duration_ms = (time.perf_counter() - start_t) * 1000.0
-            try:
-                subprocess.run(["docker", "kill", container_name], capture_output=True, check=False)
-            except (subprocess.SubprocessError, OSError) as exc:
-                logger.debug("docker kill failed: %s", exc)
-            try:
-                subprocess.run(["docker", "rm", "-f", container_name], capture_output=True, check=False)
-            except (subprocess.SubprocessError, OSError) as exc:
-                logger.debug("docker rm failed: %s", exc)
-            return CheckResult(
+            container_state = self._inspect_container_state(container_name)
+            err_redacted = _bound_and_redact(str(e))
+            infra_cause = self._classify_exception_cause(err_redacted)
+            metadata = {
+                "container_name": container_name,
+                "infra_cause": infra_cause.value,
+            }
+            if container_state is not None:
+                metadata["container_state"] = container_state
+            result = CheckResult(
                 name=name_str,
                 status=CheckStatus.FAILED,
                 exit_code=1,
-                stderr=str(e),
+                stderr=err_redacted,
                 duration_ms=duration_ms,
-                diagnostic=f"Sandbox execution error: {e}"
+                diagnostic=f"Sandbox execution error: {err_redacted}",
+                metadata=metadata,
             )
+        finally:
+            cleanup_info = self._cleanup_container(container_name)
+
+        result.metadata.update(cleanup_info)
+        return result
+
+    def _inspect_container_state(self, container_name: str) -> dict[str, Any] | None:
+        """Inspects container .State JSON before cleanup without raising."""
+        try:
+            proc = subprocess.run(
+                ["docker", "inspect", "--format", "{{json .State}}", container_name],
+                capture_output=True, text=True, timeout=5, check=False
+            )
+            if proc.returncode == 0:
+                raw_stdout = proc.stdout.decode("utf-8", errors="replace") if isinstance(proc.stdout, bytes) else proc.stdout
+                if isinstance(raw_stdout, str) and raw_stdout.strip():
+                    parsed = json.loads(raw_stdout.strip())
+                    if isinstance(parsed, dict):
+                        return {
+                            "Status": parsed.get("Status"),
+                            "ExitCode": parsed.get("ExitCode"),
+                            "OOMKilled": parsed.get("OOMKilled"),
+                            "Error": redact_credentials(str(parsed.get("Error") or "")),
+                        }
+        except (subprocess.SubprocessError, OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
+            logger.debug("docker inspect failed for %s: %s", container_name, exc)
+        return None
+
+    def _cleanup_container(self, container_name: str) -> dict[str, Any]:
+        """Removes ephemeral container in finally and reports cleanup errors separately."""
+        try:
+            proc = subprocess.run(
+                ["docker", "rm", "-f", container_name],
+                capture_output=True, text=True, timeout=10, check=False
+            )
+            if proc.returncode == 0:
+                return {"cleanup_status": "removed", "cleanup_error": None}
+            raw_err = proc.stderr.decode("utf-8", errors="replace") if isinstance(proc.stderr, bytes) else proc.stderr
+            raw_out = proc.stdout.decode("utf-8", errors="replace") if isinstance(proc.stdout, bytes) else proc.stdout
+            msg = (
+                (raw_err if isinstance(raw_err, str) and raw_err else "")
+                or (raw_out if isinstance(raw_out, str) and raw_out else "")
+                or f"docker rm exited {proc.returncode}"
+            )
+            err = _bound_and_redact(msg)
+            if "no such container" in err.lower():
+                return {"cleanup_status": "not_created", "cleanup_error": None}
+            return {"cleanup_status": "failed", "cleanup_error": err}
+        except Exception as exc:  # noqa: BLE001 - Cleanup failures must never mask primary result
+            return {"cleanup_status": "failed", "cleanup_error": _bound_and_redact(str(exc))}
+
+    def _classify_exception_cause(self, err_text: str) -> InfraErrorCategory:
+        """Classifies host-level subprocess exceptions without misreporting as code failures."""
+        low = err_text.lower()
+        if "no such file or directory" in low or "docker" in low and "not found" in low:
+            return InfraErrorCategory.DOCKER_DAEMON_UNAVAILABLE
+        if "permission denied" in low:
+            return InfraErrorCategory.CONTAINER_PERMISSION_OR_RUNTIME_ERROR
+        return InfraErrorCategory.UNKNOWN_INFRASTRUCTURE_CAUSE
+
+    def _classify_infra_failure(
+        self,
+        returncode: int,
+        stdout: str,
+        stderr: str,
+        container_state: dict[str, Any] | None,
+        host_timed_out: bool,
+    ) -> InfraErrorCategory | None:
+        """Classifies Docker infrastructure failures using exit code, container state, and daemon probes."""
+        if host_timed_out:
+            return InfraErrorCategory.VERIFICATION_TIMEOUT
+
+        combined = f"{stdout}\n{stderr}".lower()
+
+        if returncode == 137:
+            if isinstance(container_state, dict) and container_state.get("OOMKilled") is True:
+                return InfraErrorCategory.RESOURCE_EXHAUSTION
+            return InfraErrorCategory.UNKNOWN_INFRASTRUCTURE_CAUSE
+
+        if returncode == 124:
+            return InfraErrorCategory.UNKNOWN_INFRASTRUCTURE_CAUSE
+
+        if returncode == 125:
+            daemon_markers = (
+                "cannot connect to the docker daemon",
+                "is the docker daemon running",
+                "error during connect",
+                "docker daemon socket",
+                "api version",
+                "docker api",
+            )
+            if any(m in combined for m in daemon_markers):
+                return InfraErrorCategory.DOCKER_DAEMON_UNAVAILABLE
+
+            image_markers = (
+                "unable to find image",
+                "pull access denied",
+                "manifest unknown",
+                "no such image",
+                "repository does not exist",
+            )
+            if any(m in combined for m in image_markers):
+                return InfraErrorCategory.VERIFIER_IMAGE_MISSING
+
+            perm_markers = (
+                "permission denied",
+                "operation not permitted",
+                "oci runtime",
+                "seccomp",
+                "apparmor",
+            )
+            if any(m in combined for m in perm_markers):
+                return InfraErrorCategory.CONTAINER_PERMISSION_OR_RUNTIME_ERROR
+
+            # Probe daemon and image when exit 125 stderr is ambiguous
+            if not self._probe_docker_daemon():
+                return InfraErrorCategory.DOCKER_DAEMON_UNAVAILABLE
+            if not self._probe_verifier_image():
+                return InfraErrorCategory.VERIFIER_IMAGE_MISSING
+            if container_state is None or (isinstance(container_state, dict) and container_state.get("Error")):
+                return InfraErrorCategory.CONTAINER_STARTUP_FAILED
+            return InfraErrorCategory.UNKNOWN_INFRASTRUCTURE_CAUSE
+
+        if returncode in (126, 127):
+            exec_perm_markers = ("permission denied", "operation not permitted", "oci runtime", "exec format error")
+            if any(m in combined for m in exec_perm_markers):
+                return InfraErrorCategory.CONTAINER_PERMISSION_OR_RUNTIME_ERROR
+            if container_state is None or "starting container process" in combined:
+                return InfraErrorCategory.CONTAINER_STARTUP_FAILED
+            return InfraErrorCategory.CONTAINER_PERMISSION_OR_RUNTIME_ERROR
+
+        return None
+
+    def _probe_docker_daemon(self) -> bool:
+        """Returns True if docker info succeeds."""
+        try:
+            proc = subprocess.run(["docker", "info"], capture_output=True, text=True, timeout=5, check=False)
+            return proc.returncode == 0
+        except (subprocess.SubprocessError, OSError):
+            return False
+
+    def _probe_verifier_image(self) -> bool:
+        """Returns True if the configured verifier image exists locally."""
+        try:
+            proc = subprocess.run(
+                ["docker", "image", "inspect", self.config.image],
+                capture_output=True, text=True, timeout=5, check=False
+            )
+            return proc.returncode == 0
+        except (subprocess.SubprocessError, OSError):
+            return False
 
     def get_host_isolation_metadata(self) -> dict[str, Any]:
         """Clearly distinguishes container non-root execution from rootless Docker host execution.

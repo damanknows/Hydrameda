@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 try:
     from mcp.server.fastmcp import FastMCP  # type: ignore[attr-defined]
@@ -37,6 +38,20 @@ LOGS_DIR = (HYDRAMEDA_ROOT / "logs").resolve()
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 PYTHON_BIN = HYDRAMEDA_ROOT / ".venv" / "bin" / "python"
 GRAPH_SCRIPT = ENGINE_DIR / "graph.py"
+CODING_AGENT_DISABLED_TOOLS = (
+    "trigger_autonomous_build",
+    "approve_task",
+    "merge_verified_worktree",
+)
+
+
+def _get_allowed_repos() -> list[Path]:
+    """Returns approved repository/worktree root paths from HYDRAMEDA_ALLOWED_REPOS."""
+    raw = os.getenv("HYDRAMEDA_ALLOWED_REPOS", "").strip()
+    if not raw:
+        return []
+    return [Path(entry).expanduser().resolve() for entry in raw.split(os.pathsep) if entry.strip()]
+
 
 mcp = FastMCP("Hydrameda-Brain")
 
@@ -64,6 +79,11 @@ def query_obsidian_memory(query: str, top_k: int = 3) -> str:
 @mcp.tool()
 def get_repo_ast_map(repo_path: str) -> str:
     """Returns the compressed Tree-sitter AST skeleton (imports, classes, typed function signatures)."""
+    allowed_repos = _get_allowed_repos()
+    if allowed_repos:
+        resolved = Path(repo_path).expanduser().resolve()
+        if not any(resolved.is_relative_to(root) for root in allowed_repos):
+            return f"❌ Security Error: Repository path '{resolved}' is outside HYDRAMEDA_ALLOWED_REPOS."
     return extract_ast_skeleton(repo_path, max_chars=8000)
 
 @mcp.tool()
@@ -275,6 +295,44 @@ def merge_verified_worktree(task_id: str, target_dir: str, module_rename: str = 
             test_dest.write_text(t_code, encoding="utf-8")
         copied.append(str(target_path))
     return f"✅ Exported {len(copied)} verified files from `{task_id}` to `{dest}`: {copied}"
+
+
+def apply_mcp_tool_policy(server: Any | None = None, profile: str | None = None) -> list[str]:
+    """Restricts registered MCP tools according to HYDRAMEDA_MCP_PROFILE and HYDRAMEDA_MCP_DISABLED_TOOLS."""
+    target = mcp if server is None else server
+    active_profile = (profile if profile is not None else os.getenv("HYDRAMEDA_MCP_PROFILE", "full")).strip().lower()
+    disabled: list[str] = []
+    if active_profile == "coding_agent":
+        disabled.extend(CODING_AGENT_DISABLED_TOOLS)
+
+    extra_disabled = os.getenv("HYDRAMEDA_MCP_DISABLED_TOOLS", "")
+    for item in extra_disabled.split(","):
+        name = item.strip()
+        if name and name not in disabled:
+            disabled.append(name)
+
+    removed: list[str] = []
+    remover = getattr(target, "remove_tool", None)
+    manager = getattr(target, "_tool_manager", None)
+    if not callable(remover) and manager is not None:
+        remover = getattr(manager, "remove_tool", None)
+    if not callable(remover):
+        return removed
+
+    existing: set[str] | None = None
+    if manager is not None and hasattr(manager, "list_tools"):
+        existing = {t.name for t in manager.list_tools()}
+
+    for tool_name in disabled:
+        if existing is not None and tool_name not in existing:
+            continue
+        remover(tool_name)
+        removed.append(tool_name)
+    return removed
+
+
+apply_mcp_tool_policy()
+
 
 if __name__ == "__main__":
     if "--List" in sys.argv or "--list" in sys.argv:

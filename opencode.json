@@ -1,0 +1,53 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "mcp": {
+    "servers": {
+      "hydrameda": {
+        "type": "local",
+        "command": [
+          "/home/daman/hydrameda/.venv/bin/python",
+          "/home/daman/hydrameda/mcp_server/server.py"
+        ],
+        "environment": {
+          "HYDRAMEDA_ROOT": "/home/daman/hydrameda",
+          "OBSIDIAN_VAULT_PATH": "/home/daman/ObsidianVault",
+          "HYDRAMEDA_MCP_PROFILE": "coding_agent",
+          "HYDRAMEDA_ALLOWED_REPOS": "/home/daman/hydrameda"
+        }
+      }
+    }
+  },
+  "permission": {
+    "read": {
+      "*": "allow",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "**/.env*": "deny",
+      "**/.git/credentials": "deny",
+      "**/.ssh/**": "deny",
+      "*.env.example": "allow"
+    },
+    "edit": {
+      "*": "ask",
+      ".git/**": "deny",
+      "*.env*": "deny"
+    },
+    "bash": {
+      "*": "ask",
+      "git status*": "allow",
+      "git diff*": "allow",
+      "git log*": "allow",
+      "ruff check *": "allow",
+      "mypy *": "allow",
+      "pytest *": "ask",
+      "git commit*": "ask",
+      "git push*": "deny",
+      "git reset*": "deny",
+      "git checkout*": "ask",
+      "git clean*": "deny",
+      "rm *": "deny"
+    },
+    "external_directory": "deny",
+    "doom_loop": "ask"
+  }
+}
