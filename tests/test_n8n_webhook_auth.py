@@ -44,6 +44,13 @@ def test_bridge_call_uses_credential_not_env_or_literal() -> None:
     assert "headerParameters" not in params, "tokens must come from the credential store"
 
 
+def test_bridge_url_reaches_host_from_container() -> None:
+    """Inside the n8n container 127.0.0.1 is the container itself; the host is host.docker.internal
+    (docker-compose extra_hosts: host-gateway). The bridge must opt in to that gateway address."""
+    url = _nodes()["bridge-node"]["parameters"]["url"]
+    assert url == "http://host.docker.internal:5679/webhook/hydrameda-trigger"
+
+
 def test_workflow_export_contains_no_secret_material() -> None:
     raw = WORKFLOW.read_text(encoding="utf-8")
     assert "$env" not in raw
