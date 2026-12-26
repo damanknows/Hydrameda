@@ -284,6 +284,7 @@ def bridge(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     post.get = get  # type: ignore[attr-defined]
     yield post, calls, done, repo, tmp_path
     server.shutdown()
+    server.server_close()
 
 
 def test_bridge_refuses_when_token_not_configured(bridge, monkeypatch: pytest.MonkeyPatch) -> None:
