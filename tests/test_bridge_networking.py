@@ -4,7 +4,10 @@ from __future__ import annotations
 import http.client
 import ipaddress
 import json
+import subprocess
+import sys
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -159,3 +162,47 @@ def test_live_client_address_filter(serve) -> None:
 
     port = start(OnlyTenNet(bind="127.0.0.1", port=None, allowed_hosts=hb.LOOPBACK_HOSTS, allowed_clients=()))
     assert _req(port, "GET", "/health", f"127.0.0.1:{port}") == 403
+
+
+# --------------------------------------------------------------------------- systemd unit
+
+_UNIT_DIR = Path(__file__).resolve().parent.parent / "deploy" / "systemd"
+
+
+def _unit_settings() -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for line in (_UNIT_DIR / "hydrameda-bridge.service").read_text().splitlines():
+        if line and not line.startswith(("#", "[")) and "=" in line:
+            k, v = line.split("=", 1)
+            out.setdefault(k, []).append(v)
+    return out
+
+
+def test_unit_settings_pass_the_bridge_config_check() -> None:
+    env = dict(e.split("=", 1) for e in _unit_settings()["Environment"])
+    env["HYDRAMEDA_BRIDGE_TOKEN"] = TOKEN
+    cfg = hb.load_bridge_config(env)
+    assert not cfg.is_loopback and cfg.bind == "172.17.0.1"
+    assert [str(n) for n in cfg.allowed_clients] == ["172.18.0.0/16"]
+
+
+def test_unit_reads_secrets_file_and_drops_webhook_token() -> None:
+    s = _unit_settings()
+    assert s["EnvironmentFile"] == ["%h/.config/hydrameda/secrets.env"]
+    assert "HYDRAMEDA_TRIGGER_TOKEN" in s["UnsetEnvironment"][0].split()
+    assert not any("TOKEN=" in e for e in s["Environment"]), "no token literal in the unit"
+    assert s["RestartPreventExitStatus"] == ["2"] and s["Restart"] == ["on-failure"]
+
+
+def test_bridge_exits_2_on_refused_config() -> None:
+    proc = subprocess.run([sys.executable, str(Path(hb.__file__))], check=False, capture_output=True, text=True,
+                          env={"HYDRAMEDA_BRIDGE_BIND": "0.0.0.0", "PATH": "/usr/bin:/bin"}, timeout=60)
+    assert proc.returncode == 2 and "refusing to start" in proc.stderr
+
+
+@pytest.mark.parametrize("addr, deadline, rc", [("0.0.0.0", "1", 2), ("::", "1", 2),
+                                                ("10.255.255.254", "1", 1), ("127.0.0.1", "1", 0)])
+def test_wait_for_gateway_script(addr: str, deadline: str, rc: int) -> None:
+    proc = subprocess.run([str(_UNIT_DIR / "wait-for-docker-gateway.sh"), addr, deadline],
+                          check=False, capture_output=True, text=True, timeout=30)
+    assert proc.returncode == rc, proc.stderr

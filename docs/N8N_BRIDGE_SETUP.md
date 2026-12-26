@@ -63,9 +63,56 @@ The bridge listens on `127.0.0.1` by default, so n8n cannot reach it. `HYDRAMEDA
    * From another machine on the LAN, port 5679 on the host's LAN IP should be closed.
    * An unauthenticated POST through n8n should be refused by n8n's header auth before the bridge sees it.
 
+6. **Harmless end-to-end check (no build, no model call).** Send the *right* webhook token with an
+   empty `prompt`. n8n accepts it and forwards it to the bridge; the bridge checks network, Host and
+   token first, then refuses the empty prompt with `400` before any job starts
+   (`langgraph_engine/hermes_bridge.py`, `do_POST`). The n8n execution then fails at
+   "Dispatch to Hydrameda Bridge" with a 400 from the bridge, which proves the token was accepted.
+   A `401` there means the bridge token is wrong; `ETIMEDOUT` means the firewall still drops it.
+   ```bash
+   set -a; . ~/.config/hydrameda/secrets.env; set +a
+   printf 'header = "X-Hydrameda-Token: %s"\n' "$HYDRAMEDA_TRIGGER_TOKEN" | curl -s -K - -X POST -H 'Content-Type: application/json' -d '{"sender":"auth-test","prompt":""}' http://127.0.0.1:5678/webhook/hydrameda-trigger
+   ```
+   Never test with a non-empty prompt: that starts a real build with model calls.
+
+## Run as a service (systemd user unit)
+
+`deploy/systemd/hydrameda-bridge.service` runs the bridge with the settings from step 2.
+* It reads `HYDRAMEDA_BRIDGE_TOKEN` from `~/.config/hydrameda/secrets.env` and drops the n8n
+  webhook token from its environment.
+* A user unit cannot wait on the system `docker.service`, so `ExecStartPre` runs
+  `deploy/systemd/wait-for-docker-gateway.sh`, which waits up to 120 s for `172.17.0.1` to exist.
+  If Docker is later than that, the unit fails and `Restart=on-failure` retries it every 10 s.
+* Exit code 2 (the bridge refused its configuration) is not retried.
+
+Install it (this does not enable it):
+```bash
+mkdir -p ~/.config/systemd/user
+```
+```bash
+ln -sf ~/hydrameda/deploy/systemd/hydrameda-bridge.service ~/.config/systemd/user/hydrameda-bridge.service
+```
+```bash
+systemctl --user daemon-reload
+```
+Stop any manually started bridge first, then start and check it:
+```bash
+systemctl --user start hydrameda-bridge.service
+```
+```bash
+systemctl --user status hydrameda-bridge.service
+```
+To start it at login, and also at boot without logging in:
+```bash
+systemctl --user enable hydrameda-bridge.service
+```
+```bash
+sudo loginctl enable-linger "$USER"
+```
+
 ## Rollback
 
-Stop the bridge and start it without `HYDRAMEDA_BRIDGE_BIND` (back to 127.0.0.1), then remove the rule:
+Stop the bridge (`systemctl --user disable --now hydrameda-bridge.service` if installed) and start it without `HYDRAMEDA_BRIDGE_BIND` (back to 127.0.0.1), then remove the rule:
 ```bash
 sudo ufw delete allow in on br-aefe3157c044 proto tcp from 172.18.0.0/16 to 172.17.0.1 port 5679
 ```
