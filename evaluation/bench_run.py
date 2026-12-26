@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""HumanEval benchmark orchestrator: Hydrameda pipeline vs. one-shot baseline, official scoring.
+
+Replaces stdout grepping (evaluate_benchmark.py) with structured results read from the final
+graph state by evaluation/bench_driver.py. See docs/EXPERIMENT_PROTOCOL.md.
+
+Order per (task, mode): fresh task directory -> driver process (model calls, Hydrameda verdict)
+-> driver exits -> official tests run here, in the Docker sandbox -> one line in results.jsonl.
+Official results are never written into a task directory or passed to a later task.
+
+Outcomes:
+  SCORED       a verdict exists (Hydrameda mode) / code was produced or not (baseline) and the
+               official scorer ran
+  INFRA_ERROR  rate limit, timeout, API/auth error, verifier infrastructure failure, driver crash
+               or timeout; never counted as wrong code; re-run with --retry-infra
+  BUDGET_STOP  the spending cap refused a call; the run stops
+
+Usage:
+  bench_run.py --out RUN_DIR --model cerebras/gpt-oss-120b --cap-usd 1 --sample 10 --seed 20261226
+  bench_run.py --out RUN_DIR --resume [--retry-infra]
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import random
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+CODE_ROOT = HERE.parent
+sys.path.insert(0, str(CODE_ROOT))
+
+from evaluation.bench_meter import PRICES, Ledger
+from evaluation.humaneval_official import HUMANEVAL_SHA256, load_problems, score_code
+
+DATASET = CODE_ROOT / "benchmarks" / "official" / "humaneval" / "HumanEval.jsonl.gz"
+MODES = ("hydrameda", "baseline")
+DEFAULT_SETTINGS = {"temperature": 0.1, "timeout": 120.0}
+DRIVER_TIMEOUT_S = 1800
+ENV_PASSTHROUGH = ("PATH", "HOME", "LANG", "LC_ALL", "USER", "LOGNAME", "DOCKER_HOST", "XDG_RUNTIME_DIR")
+
+
+def git_commit(allow_dirty: bool) -> dict[str, Any]:
+    head = subprocess.run(["git", "-C", str(CODE_ROOT), "rev-parse", "HEAD"], capture_output=True,
+                          text=True, check=True).stdout.strip()
+    dirty = subprocess.run(["git", "-C", str(CODE_ROOT), "status", "--porcelain", "--untracked-files=no"],
+                           capture_output=True, text=True, check=True).stdout.strip()
+    if dirty and not allow_dirty:
+        raise SystemExit("refusing to run: tracked files are modified; commit first so the run is frozen")
+    return {"commit": head, "dirty": bool(dirty)}
+
+
+def select_tasks(problems: dict[str, Any], sample: int, seed: int) -> list[str]:
+    ids = sorted(problems, key=lambda t: int(t.split("/")[1]))
+    if sample <= 0 or sample >= len(ids):
+        return ids
+    return sorted(random.Random(seed).sample(ids, sample), key=lambda t: int(t.split("/")[1]))
+
+
+def provider_key_env(model: str) -> str:
+    return f"{model.split('/')[0].upper()}_API_KEY"
+
+
+def _provider_key(model: str) -> tuple[str, str | None]:
+    name = provider_key_env(model)
+    val = os.environ.get(name)
+    if not val:
+        env_file = CODE_ROOT / ".env"
+        if env_file.exists():
+            from dotenv import dotenv_values
+            val = dotenv_values(env_file).get(name)
+    return name, val
+
+
+def task_env(unit: Path, model: str, key: tuple[str, str | None]) -> dict[str, str]:
+    root = unit / "hroot"
+    env = {k: os.environ[k] for k in ENV_PASSTHROUGH if k in os.environ}
+    env.update({
+        "HYDRAMEDA_ROOT": str(root),
+        "OBSIDIAN_VAULT_PATH": str(unit / "vault"),
+        "HYDRAMEDA_STATE_DB": str(root / "state.db"),
+        "HYDRAMEDA_EXPERIENCE_STORE": str(root / "logs" / "experience_store.json"),
+        "HYDRAMEDA_CODER_BACKEND": "llm",
+        "HF_HUB_OFFLINE": "1",
+        "LITELLM_LOCAL_MODEL_COST_MAP": "True",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    })
+    for role in ("ARCHITECT", "PLANNER", "CODER", "REPAIRER", "REVIEWER",
+                 "REPOSITORY_ANALYZER", "VERIFICATION_ANALYZER"):
+        env[f"HYDRAMEDA_{role}_MODEL"] = model  # single entry -> no fallback chain
+    if key[1]:
+        env[key[0]] = key[1]
+    return env
+
+
+def prepare_unit(unit: Path) -> None:
+    """New, empty per-task world. The embedding model cache is linked read-mostly (weights only)."""
+    unit.mkdir(parents=True)
+    (unit / "hroot" / "logs").mkdir(parents=True)
+    (unit / "vault").mkdir()
+    cache = CODE_ROOT / ".fastembed_cache"
+    if cache.is_dir():
+        (unit / "hroot" / ".fastembed_cache").symlink_to(cache, target_is_directory=True)
+
+
+def classify(result: dict[str, Any] | None, driver_note: str | None) -> tuple[str, str]:
+    if result is None:
+        return "INFRA_ERROR", driver_note or "driver produced no result"
+    errors = (result.get("usage") or {}).get("errors") or []
+    if "budget" in errors:
+        return "BUDGET_STOP", "spending cap refused a call"
+    if errors:
+        return "INFRA_ERROR", f"model call errors: {sorted(set(errors))}"
+    if result.get("infra_verifier"):
+        return "INFRA_ERROR", "verifier infrastructure error"
+    if result.get("driver_error"):
+        return "INFRA_ERROR", f"driver error: {result['driver_error'][:200]}"
+    return "SCORED", ""
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> list[float] | None:
+    if n == 0:
+        return None
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return [round(max(0.0, c - h), 4), round(min(1.0, c + h), 4)]
+
+
+def mcnemar_exact(b: int, c: int) -> float | None:
+    """Two-sided exact McNemar p-value from the discordant pair counts b, c."""
+    n = b + c
+    if n == 0:
+        return None
+    k = min(b, c)
+    p = sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
+    return round(min(1.0, 2 * p), 6)
+
+
+def summarize(rows: list[dict[str, Any]], manifest: dict[str, Any], ledger: dict[str, Any]) -> dict[str, Any]:
+    latest: dict[tuple[str, str], dict[str, Any]] = {}
+    for r in rows:
+        latest[(r["mode"], r["task_id"])] = r
+    out: dict[str, Any] = {"n_tasks": len(manifest["task_ids"]), "ledger": ledger, "modes": {}}
+    for mode in manifest["modes"]:
+        rs = [r for (m, _), r in latest.items() if m == mode]
+        scored = [r for r in rs if r["outcome"] == "SCORED"]
+        passed = sum(r["official_status"] == "PASS" for r in scored)
+        m: dict[str, Any] = {
+            "attempted": len(rs), "scored": len(scored),
+            "infra_error": sum(r["outcome"] == "INFRA_ERROR" for r in rs),
+            "budget_stop": sum(r["outcome"] == "BUDGET_STOP" for r in rs),
+            "official_pass": passed, "official_pass_rate": round(passed / len(scored), 4) if scored else None,
+            "official_pass_ci95": wilson(passed, len(scored)),
+            "official_status_counts": {s: sum(r["official_status"] == s for r in scored)
+                                       for s in sorted({r["official_status"] for r in scored})},
+            "cost_usd": round(sum((r.get("usage") or {}).get("cost_usd", 0.0) for r in rs), 6),
+            "prompt_tokens": sum((r.get("usage") or {}).get("prompt_tokens", 0) for r in rs),
+            "completion_tokens": sum((r.get("usage") or {}).get("completion_tokens", 0) for r in rs),
+            "elapsed_s": round(sum(r.get("elapsed_s") or 0 for r in rs), 1),
+        }
+        if mode == "hydrameda":
+            acc = [r for r in scored if r["hydrameda_verdict"] == "ACCEPT"]
+            rej = [r for r in scored if r["hydrameda_verdict"] == "REJECT"]
+            ta = sum(r["official_status"] == "PASS" for r in acc)
+            fa = len(acc) - ta
+            fr = sum(r["official_status"] == "PASS" for r in rej)
+            tr = len(rej) - fr
+            m["confusion"] = {"accept_pass": ta, "accept_fail": fa, "reject_pass": fr, "reject_fail": tr}
+            # false accept rate: share of officially failing code that Hydrameda accepted
+            m["false_accept_rate"] = round(fa / (fa + tr), 4) if fa + tr else None
+            m["false_accept_ci95"] = wilson(fa, fa + tr)
+            # false reject rate: share of officially passing code that Hydrameda rejected
+            m["false_reject_rate"] = round(fr / (fr + ta), 4) if fr + ta else None
+            m["false_reject_ci95"] = wilson(fr, fr + ta)
+            m["accept_rate"] = round(len(acc) / len(scored), 4) if scored else None
+            m["accepted_and_official_pass_rate"] = round(ta / len(scored), 4) if scored else None
+            m["mean_repairs"] = round(sum(r["repair_count"] for r in scored) / len(scored), 3) if scored else None
+        out["modes"][mode] = m
+    if set(MODES) <= set(manifest["modes"]):
+        both = [t for t in manifest["task_ids"]
+                if all(latest.get((md, t), {}).get("outcome") == "SCORED" for md in MODES)]
+        ok = {md: {t for t in both if latest[(md, t)]["official_status"] == "PASS"} for md in MODES}
+        b = len(ok["hydrameda"] - ok["baseline"])
+        c = len(ok["baseline"] - ok["hydrameda"])
+        out["paired"] = {"tasks_scored_in_both": len(both), "hydrameda_only_pass": b,
+                         "baseline_only_pass": c, "mcnemar_exact_p": mcnemar_exact(b, c)}
+    return out
+
+
+def run(args: argparse.Namespace) -> int:
+    out = Path(args.out).resolve()
+    if out.is_relative_to(CODE_ROOT) and not args.allow_in_repo:
+        raise SystemExit("run directory must be outside the Hydrameda repository")
+    problems = load_problems(args.dataset, args.dataset_sha256)
+    manifest_path = out / "manifest.json"
+    if args.resume:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        now = git_commit(args.allow_dirty)
+        if now["commit"] != manifest["hydrameda"]["commit"]:
+            raise SystemExit(f"resume refused: HEAD {now['commit']} != frozen {manifest['hydrameda']['commit']}")
+    else:
+        if out.exists():
+            raise SystemExit(f"{out} exists; use --resume or a new directory")
+        if args.model not in PRICES and not args.test_hooks:
+            raise SystemExit(f"no verified price for {args.model!r}")
+        price = PRICES.get(args.model)
+        out.mkdir(parents=True)
+        manifest = {
+            "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "hydrameda": git_commit(args.allow_dirty),
+            "dataset": {"path": str(args.dataset), "sha256": hashlib.sha256(Path(args.dataset).read_bytes()).hexdigest()},
+            "model": args.model, "price": price.__dict__ if price else "test-hooks",
+            "settings": {**DEFAULT_SETTINGS, **json.loads(args.settings)},
+            "fallback": "disabled (one model for every role)", "coder_backend": "llm",
+            "cap_usd": args.cap_usd, "seed": args.seed, "sample": args.sample,
+            "modes": list(MODES) if args.mode == "both" else [args.mode],
+            "task_ids": select_tasks(problems, args.sample, args.seed),
+            "test_hooks": bool(args.test_hooks),
+        }
+        manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    ledger = Ledger(out / "ledger.json", float(manifest["cap_usd"]))
+    results_path = out / "results.jsonl"
+    rows = [json.loads(x) for x in results_path.read_text().splitlines() if x.strip()] if results_path.exists() else []
+    done = {(r["mode"], r["task_id"]): r for r in rows}
+    key = _provider_key(manifest["model"]) if not args.test_hooks else ("", None)
+    if not args.test_hooks and not key[1]:
+        raise SystemExit(f"{key[0]} is not set")
+    stop = False
+    for official_id in manifest["task_ids"]:
+        for mode in manifest["modes"]:
+            prev = done.get((mode, official_id))
+            if prev and (prev["outcome"] == "SCORED" or (prev["outcome"] == "INFRA_ERROR" and not args.retry_infra)):
+                continue
+            attempt = (prev.get("attempt", 0) + 1) if prev else 1
+            slug = official_id.replace("/", "-").lower()
+            unit = out / "units" / mode / f"{slug}-a{attempt}"
+            prepare_unit(unit)
+            problem = problems[official_id]
+            # Only these three fields ever reach the driver (and so the model).
+            (unit / "task.json").write_text(json.dumps({"task_id": official_id, "prompt": problem["prompt"],
+                                                        "entry_point": problem["entry_point"]}), encoding="utf-8")
+            cmd = [sys.executable, "-I", str(HERE / "bench_driver.py"), "--mode", mode,
+                   "--task-file", str(unit / "task.json"), "--task-dir", str(unit), "--code-root", str(CODE_ROOT),
+                   "--model", manifest["model"], "--ledger", str(ledger.path), "--cap-usd", str(manifest["cap_usd"]),
+                   "--settings", json.dumps(manifest["settings"])]
+            if args.test_hooks:
+                cmd += ["--test-hooks", args.test_hooks]
+            note = None
+            t0 = time.time()
+            with open(unit / "driver.log", "w", encoding="utf-8") as log:
+                try:
+                    proc = subprocess.run(cmd, env=task_env(unit, manifest["model"], key), cwd=unit,
+                                          stdout=log, stderr=subprocess.STDOUT, timeout=args.driver_timeout, check=False)
+                    if proc.returncode != 0:
+                        note = f"driver exit {proc.returncode}"
+                except subprocess.TimeoutExpired:
+                    note = f"driver timeout after {args.driver_timeout}s"
+            rfile = unit / "result.json"
+            result = json.loads(rfile.read_text(encoding="utf-8")) if rfile.exists() else None
+            outcome, why = classify(result, note)
+            row: dict[str, Any] = {
+                "task_id": official_id, "mode": mode, "attempt": attempt, "unit": str(unit.relative_to(out)),
+                "outcome": outcome, "outcome_detail": why,
+                "hydrameda_verdict": (result or {}).get("hydrameda_verdict"),
+                "verdict_reason": (result or {}).get("verdict_reason"),
+                "repair_count": (result or {}).get("repair_count", 0),
+                "usage": (result or {}).get("usage"), "elapsed_s": round(time.time() - t0, 2),
+                "official_status": None, "official_detail": None, "code_sha256": None,
+            }
+            if outcome == "SCORED":
+                # Hydrameda's verdict is final (driver exited). Only now run the official tests.
+                code = result.get("code") if result else None
+                row["code_sha256"] = hashlib.sha256(code.encode()).hexdigest() if code else None
+                sc = score_code(code, problem)
+                if sc.status == "SANDBOX_ERROR":
+                    row["outcome"], row["outcome_detail"] = "INFRA_ERROR", f"official scorer: {sc.detail}"
+                else:
+                    row["official_status"], row["official_detail"] = sc.status, sc.detail[:300]
+            with open(results_path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row) + "\n")
+            rows.append(row)
+            print(f"{official_id:16s} {mode:9s} {row['outcome']:11s} verdict={row['hydrameda_verdict']} "
+                  f"official={row['official_status']} cost=${(row['usage'] or {}).get('cost_usd', 0):.4f}", flush=True)
+            if row["outcome"] == "BUDGET_STOP":
+                stop = True
+                break
+        if stop:
+            break
+    summary = summarize(rows, manifest, ledger.snapshot())
+    (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(json.dumps(summary["modes"], indent=1))
+    return 3 if stop else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--retry-infra", action="store_true")
+    ap.add_argument("--model", default="cerebras/gpt-oss-120b")
+    ap.add_argument("--cap-usd", type=float, default=None)
+    ap.add_argument("--settings", default="{}")
+    ap.add_argument("--mode", choices=(*MODES, "both"), default="both")
+    ap.add_argument("--sample", type=int, default=0)
+    ap.add_argument("--seed", type=int, default=20261226)
+    ap.add_argument("--dataset", type=Path, default=DATASET)
+    ap.add_argument("--dataset-sha256", default=HUMANEVAL_SHA256)
+    ap.add_argument("--driver-timeout", type=int, default=DRIVER_TIMEOUT_S)
+    ap.add_argument("--allow-dirty", action="store_true", help="tests only")
+    ap.add_argument("--allow-in-repo", action="store_true", help="tests only")
+    ap.add_argument("--test-hooks", default=None, help="tests only: fake model/verifier module")
+    args = ap.parse_args(argv)
+    if not args.resume and args.cap_usd is None:
+        ap.error("--cap-usd is required")
+    return run(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
