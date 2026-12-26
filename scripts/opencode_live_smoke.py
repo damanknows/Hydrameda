@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from code_engine.opencode_adapter import AdapterConfig, OpenCodeAdapter, OpenCodeRequest  # noqa: E402
+from code_engine.opencode_adapter import AdapterConfig, OpenCodeAdapter, OpenCodeRequest
 
 PROMPT = (
     "In the current directory, create module.py containing a function add(a: int, b: int) -> int "
