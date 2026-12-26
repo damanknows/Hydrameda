@@ -244,3 +244,22 @@ PARAMETER num_ctx 32768
 ' > /tmp/Modelfile.32k && ollama create qwen2.5-coder-3b-32k -f /tmp/Modelfile.32k
   ```
 * Approve running the single live smoke test.
+
+## 9. Implementation status (v1, 2026-12-26)
+
+Implemented:
+* `code_engine/opencode_adapter.py`: `AdapterConfig`, `OpenCodeAdapter`, `ModelForwarder`, `check_model_context`
+* `code_engine/opencode_sandbox_launcher.py`
+* the `graph.py` wiring behind `HYDRAMEDA_CODER_BACKEND=opencode`
+
+Tests: `tests/test_opencode_adapter.py` and `tests/test_opencode_graph.py`, using `tests/fakes/fake_opencode.py` and a fake local model, so there's no model spend. They cover plan tests 1–18 except 13's live variant.
+
+Deviations from the sections above, made during implementation:
+* **The config is not written into staging** (contrary to §2.3). The workdir is writable by OpenCode, so the config is mounted read-only at `/run/hydrameda/opencode.json` and passed with `OPENCODE_CONFIG`, plus `OPENCODE_DISABLE_PROJECT_CONFIG=1`. This was verified with `opencode debug config`: a planted `/work/opencode.json` or `/work/.opencode/` is ignored with the flag and loaded without it.
+* **New status `MODEL_UNAVAILABLE`** for "model endpoint unreachable" and "context policy violated". It is kept separate from `SANDBOX_UNAVAILABLE` so the operator knows what to fix.
+* **New edge `route_after_code_builder`.** A failed generation goes to `consolidator` instead of verifying an unchanged worktree, as recommended in §2.5.
+* **The context check reads Ollama `/api/show`** (metadata only) rather than `ollama show`, so it works through the same fixed loopback upstream.
+* **Any refused path rejects the whole run.** That includes files OpenCode might create for housekeeping inside `/work`; if the live smoke test shows such files, they need an explicit, reviewed exception.
+
+Verified behaviour (mutation check): replacing `--unshare-all` with `--unshare-all --share-net` makes the preflight see 8 host interfaces and refuse with `SANDBOX_UNAVAILABLE`, before the model receives any request.
+

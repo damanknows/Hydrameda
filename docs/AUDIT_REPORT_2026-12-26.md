@@ -104,7 +104,7 @@ OpenCode execution adapter, bwrap backend, Figcraft, a local model in LiteLLM, C
   | 1. Worktree provisioning force-deleted task branches | Fixed | `langgraph_engine/preprocessor.py:205-213`; `tests/test_security_boundaries.py::test_existing_task_branch_is_preserved` |
   | 2. SafeConsolidator scope / TOCTOU / dirty merge | Fixed | `code_engine/governance.py:518` (content re-check), `:666` (manifest-only staging), `:724` (dirty-tree refusal); three `test_consolidator_*` tests |
   | 3. Test suite mutating live state | Fixed in two passes. The first pass covered worktrees, branches, vault, LanceDB sync and the experience store, but **missed the default checkpoint DB**: `build_hydrameda_graph()` without a checkpointer opened live `state.db` (`tests/test_experience_extraction_and_graph.py:277`). It was opened only, never written (mtime unchanged since Nov 12). The second pass adds `HYDRAMEDA_STATE_DB` (`graph.py` `default_state_db_path`) and redirects it in `tests/conftest.py` | `tests/test_security_boundaries.py::test_default_checkpoint_db_is_isolated_in_tests` |
-  | 4. No LangGraph → OpenCode adapter | **Open** (feature work, not a small fix) | Plan: `docs/OPENCODE_ADAPTER_PLAN.md` |
+  | 4. No LangGraph → OpenCode adapter | **v1 implemented** (opt-in, code_builder only); live smoke test against local Ollama still pending | `code_engine/opencode_adapter.py`; plan: `docs/OPENCODE_ADAPTER_PLAN.md` §9 |
 
   Earlier wording ("3 of 4 P1 fixed") was right on the count but wrong on which three: item 3 was only partial until the second pass, and item 4 is still open.
 * **P2:**

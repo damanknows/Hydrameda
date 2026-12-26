@@ -18,7 +18,7 @@ flowchart LR
     MCP -.->|"Disabled in coding_agent profile:\napprove_task, merge_verified_worktree,\ntrigger_autonomous_build"| Blocked["Blocked / Operator-Only"]
 ```
 
-> **Current Implementation Boundary:** The MCP connection and tool/directory scoping (`opencode.json` + `mcp_server/server.py`) are **implemented and verified**. Automated LangGraph-to-OpenCode subprocess delegation (`opencode_adapter.py` inside `langgraph_engine/graph.py`) is **not yet implemented**.
+> **Current Implementation Boundary:** The MCP connection and tool/directory scoping (`opencode.json` + `mcp_server/server.py`) are **implemented and verified**. The LangGraph → OpenCode **execution adapter v1** (`code_engine/opencode_adapter.py`) is implemented and tested with a fake OpenCode process and a fake local model. It is **off by default**, and a live run against local Ollama has **not** been done yet. See §9.
 
 ---
 
@@ -206,3 +206,54 @@ asyncio.run(main())
 | Local Ollama model (`qwen2.5-coder-3b-64k`) outputs text instead of calling tools | 3B quantized CPU model fails multi-tool JSON orchestration | Use an authenticated tool-capable model; verify tool execution via `git status` and `VerificationPipeline` rather than model text |
 | `get_repo_ast_map` returns `Security Error: ... outside HYDRAMEDA_ALLOWED_REPOS` | Requested `repo_path` is not under `HYDRAMEDA_ALLOWED_REPOS` | Add the approved directory to `HYDRAMEDA_ALLOWED_REPOS` (colon-separated) in `opencode.json` `environment` |
 | `VerificationPipeline` fails `ruff`/`mypy`/`bandit`/`pytest` with exit `125` | `hydrameda-verifier:latest` Docker image not built locally | Run `docker build -t hydrameda-verifier:latest -f Dockerfile.verifier .` from `/home/daman/hydrameda` |
+
+---
+
+## 9. Execution adapter v1 (LangGraph → OpenCode)
+
+The adapter's design and decisions are in [OPENCODE_ADAPTER_PLAN.md](OPENCODE_ADAPTER_PLAN.md).
+
+**Enable** it (opt-in; the default backend is `llm`):
+
+```bash
+export HYDRAMEDA_CODER_BACKEND=opencode
+export HYDRAMEDA_OPENCODE_MODEL=qwen2.5-coder-3b-32k
+```
+
+Optional variables:
+* `HYDRAMEDA_OPENCODE_UPSTREAM` (default `127.0.0.1:11434`; must be loopback)
+* `HYDRAMEDA_OPENCODE_TIMEOUT` (seconds, default 600)
+* `HYDRAMEDA_OPENCODE_BIN`
+
+**What happens in `node_code_builder`:**
+1. **Context check.** The model's `num_ctx` must be ≤ min(32768, trained context), read from Ollama `/api/show` (metadata only). Otherwise the result is `MODEL_UNAVAILABLE`.
+2. **Staging.** The task worktree's tracked and untracked files (regular files only, no `.git`) are copied to a fresh 0700 temp dir.
+3. **Preflight probe** in the same bwrap profile. It must find:
+   * only `lo`;
+   * no route to host `127.0.0.1:11434`/`:4000` or the internet;
+   * no host home, repo or worktree visible;
+   * a read-only config;
+   * the model reachable through the forwarder;
+   * no credential-like environment variables;
+   * `opencode debug config` resolving to exactly the mounted config, the requested model, no MCP, and shell/webfetch/external_directory denied.
+
+   Any failure gives `SANDBOX_UNAVAILABLE` (or `MODEL_UNAVAILABLE` / `PROCESS_ERROR`), and OpenCode does not run.
+4. **Run:**
+   ```bash
+   bwrap --unshare-all --die-with-parent --clearenv ... opencode run --standalone --archived --format json --model hydrameda-local/<tag> -- <prompt>
+   ```
+   * The config is `/run/hydrameda/opencode.json` (read-only), with `OPENCODE_DISABLE_PROJECT_CONFIG=1`.
+   * The only egress is `/run/hydrameda/sock/model.sock`, served by the host-side `ModelForwarder`. It allows only `POST /v1/chat/completions` and `GET /v1/models` to the fixed loopback upstream, and strips the sandbox's auth headers.
+   * Timeout and cancel kill the process group; `--die-with-parent` takes the sandbox down with it.
+5. **Diff.** Hydrameda compares staging with its snapshot.
+   * Any deletion, symlink, non-regular file, oversized or non-UTF-8 file, or path refused by `PatchValidator` (including harness-control and import-shadowing checks) gives `REJECTED_CHANGES`, and nothing is applied.
+   * No changes gives `NO_CHANGES`.
+6. **The normal path.** `PatchEngine` applies the changes to the task worktree, then `sandbox_verifier` runs (Docker), then the human consolidation interrupt, then `SafeConsolidator`.
+   * Any non-`OK` adapter status sets `error`, and the new `route_after_code_builder` edge sends the task to `consolidator` (`NOT_REACHED`) without verifying.
+   * OpenCode's own output is kept only as `opencode_result.agent_claims` (telemetry).
+
+**Not yet done:**
+* the live smoke test against local Ollama (needs a ≤32K model tag);
+* repair-agent wiring (`node_repair_agent` still uses the LLM path);
+* whether the real `opencode` binary needs more read-only paths than `/usr` and `/etc/{passwd,group,nsswitch.conf,localtime}` inside the sandbox. The preflight `debug config` step will show this on the first live run.
+

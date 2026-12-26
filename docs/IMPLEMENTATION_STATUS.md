@@ -101,7 +101,7 @@ Isolated patch application and safe repository modifications are provided by `co
 | Worktree verification badge & filter | Implemented | `list_verified_worktrees(verified_only=...)` |
 | Portable wrappers `hydrameda`, `hydrameda-merge`, `hydrameda-voice` | Implemented | `scripts/hydrameda`, `scripts/hydrameda-merge`, `scripts/hydrameda-voice` in repo |
 | OpenCode MCP bridge & scoping | Implemented | `opencode.json` (`opencode v2.4.3`, `mcp.servers.hydrameda`, `HYDRAMEDA_ALLOWED_REPOS`); see [OPENCODE_INTEGRATION.md](OPENCODE_INTEGRATION.md) |
-| LangGraph → OpenCode coding adapter | Missing | Planned `opencode_adapter.py` dispatch in `langgraph_engine/graph.py` not yet implemented |
+| LangGraph → OpenCode coding adapter | Implemented (v1, opt-in, `HYDRAMEDA_CODER_BACKEND=opencode`); **live smoke test pending** | `code_engine/opencode_adapter.py`, `code_engine/opencode_sandbox_launcher.py`, `graph.py` `_generate_with_opencode`; tests `tests/test_opencode_adapter.py`, `tests/test_opencode_graph.py` (fake OpenCode, fake local model) |
 
 ---
 
