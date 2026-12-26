@@ -14,6 +14,14 @@ Outcomes:
   INFRA_ERROR  rate limit, timeout, API/auth error, verifier infrastructure failure, driver crash
                or timeout; never counted as wrong code; re-run with --retry-infra
   BUDGET_STOP  the spending cap refused a call; the run stops
+  CONFIG_STOP  a call asked for another model or endpoint than the pinned one; the run stops
+  MODEL_FAILURE the pipeline crashed on the model's own output (empty/unparsable); no verdict,
+               never retried, reported separately from INFRA_ERROR
+
+Local model (separate experiment, never pooled with cloud results; protocol section 13):
+  bench_run.py --out RUN_DIR --model ollama_chat/qwen2.5-coder-3b-32k --cap-usd 0.01 --sample 10
+  Only the loopback Ollama endpoint is reachable through the meter, no provider key is passed to
+  the task process, and model digest, quantization, context size and hardware are recorded.
 
 Usage:
   bench_run.py --out RUN_DIR --model cerebras/gpt-oss-120b --cap-usd 1 --sample 10 --seed 20261226
@@ -37,7 +45,7 @@ HERE = Path(__file__).resolve().parent
 CODE_ROOT = HERE.parent
 sys.path.insert(0, str(CODE_ROOT))
 
-from evaluation.bench_meter import PRICES, Ledger
+from evaluation.bench_meter import LOCAL_MAX_CONTEXT, PRICES, Ledger
 from evaluation.humaneval_official import (
     HUMANEVAL_PLUS_INVALID,
     HUMANEVAL_PLUS_SHA256,
@@ -51,7 +59,10 @@ DATASET = CODE_ROOT / "benchmarks" / "official" / "humaneval" / "HumanEval.jsonl
 PLUS_DATASET = CODE_ROOT / "benchmarks" / "official" / "humanevalplus" / "HumanEvalPlus-OriginFmt.jsonl.gz"
 MODES = ("hydrameda", "baseline")
 DEFAULT_SETTINGS = {"temperature": 0.1, "timeout": 120.0}
+# CPU-only local inference runs at ~12 output tokens/s: a 4096-token reply alone needs ~6 minutes.
+LOCAL_SETTINGS = {"temperature": 0.1, "timeout": 900.0, "seed": 20261226}
 DRIVER_TIMEOUT_S = 1800
+LOCAL_DRIVER_TIMEOUT_S = 7200
 ENV_PASSTHROUGH = ("PATH", "HOME", "LANG", "LC_ALL", "USER", "LOGNAME", "DOCKER_HOST", "XDG_RUNTIME_DIR")
 
 
@@ -76,7 +87,14 @@ def provider_key_env(model: str) -> str:
     return f"{model.split('/')[0].upper()}_API_KEY"
 
 
+def is_local(model: str) -> bool:
+    price = PRICES.get(model)
+    return bool(price and price.local)
+
+
 def _provider_key(model: str) -> tuple[str, str | None]:
+    if is_local(model):
+        return "", None  # a local run never reads or forwards any provider key
     name = provider_key_env(model)
     val = os.environ.get(name)
     if not val:
@@ -103,7 +121,7 @@ def task_env(unit: Path, model: str, key: tuple[str, str | None]) -> dict[str, s
     for role in ("ARCHITECT", "PLANNER", "CODER", "REPAIRER", "REVIEWER",
                  "REPOSITORY_ANALYZER", "VERIFICATION_ANALYZER"):
         env[f"HYDRAMEDA_{role}_MODEL"] = model  # single entry -> no fallback chain
-    if key[1]:
+    if key[1] and not is_local(model):
         env[key[0]] = key[1]
     return env
 
@@ -122,10 +140,14 @@ def classify(result: dict[str, Any] | None, driver_note: str | None) -> tuple[st
     if result is None:
         return "INFRA_ERROR", driver_note or "driver produced no result"
     errors = (result.get("usage") or {}).get("errors") or []
+    if "pin_violation" in errors:
+        return "CONFIG_STOP", "a call asked for a model or endpoint other than the pinned one"
     if "budget" in errors:
         return "BUDGET_STOP", "spending cap refused a call"
     if errors:
         return "INFRA_ERROR", f"model call errors: {sorted(set(errors))}"
+    if result.get("driver_error") and result.get("model_failure"):
+        return "MODEL_FAILURE", f"model output: {result['model_failure'][:200]}"
     if result.get("infra_verifier"):
         return "INFRA_ERROR", "verifier infrastructure error"
     if result.get("driver_error"):
@@ -165,7 +187,12 @@ def summarize(rows: list[dict[str, Any]], manifest: dict[str, Any], ledger: dict
         m: dict[str, Any] = {
             "attempted": len(rs), "scored": len(scored),
             "infra_error": sum(r["outcome"] == "INFRA_ERROR" for r in rs),
+            "model_failure": sum(r["outcome"] == "MODEL_FAILURE" for r in rs),
             "budget_stop": sum(r["outcome"] == "BUDGET_STOP" for r in rs),
+            "config_stop": sum(r["outcome"] == "CONFIG_STOP" for r in rs),
+            "output_truncated_calls": sum((r.get("usage") or {}).get("output_truncated_calls", 0) for r in rs),
+            "prompt_truncation_suspect_calls": sum((r.get("usage") or {}).get("prompt_truncation_suspect_calls", 0)
+                                                   for r in rs),
             "official_pass": passed, "official_pass_rate": round(passed / len(scored), 4) if scored else None,
             "official_pass_ci95": wilson(passed, len(scored)),
             "official_status_counts": {s: sum(r["official_status"] == s for r in scored)
@@ -258,6 +285,54 @@ def probe(out: Path, model: str, ledger: Ledger, key: tuple[str, str | None], se
     return res
 
 
+def _sh(cmd: list[str]) -> str:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=20, check=False).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def hardware() -> dict[str, Any]:
+    cpu = next((ln.split(":", 1)[1].strip() for ln in _sh(["lscpu"]).splitlines()
+                if ln.startswith("Model name")), None)
+    mem = next((ln.split()[1] for ln in Path("/proc/meminfo").read_text().splitlines()
+                if ln.startswith("MemTotal")), None) if Path("/proc/meminfo").exists() else None
+    gpus = [ln for ln in _sh(["lspci"]).splitlines() if any(k in ln for k in ("VGA", "3D", "Display"))]
+    return {"cpu": cpu, "logical_cpus": os.cpu_count(), "mem_total_kib": int(mem) if mem else None,
+            "gpus": gpus, "kernel": _sh(["uname", "-r"])}
+
+
+def local_model_info(model: str, api_base: str) -> dict[str, Any]:
+    """Digest, quantization and context size of the pinned Ollama tag, read from Ollama itself."""
+    import urllib.request
+    name = model.split("/", 1)[1]
+
+    def get(path: str, body: dict[str, Any] | None = None) -> Any:
+        req = urllib.request.Request(api_base + path, data=json.dumps(body).encode() if body else None,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.load(r)
+
+    tags = {m["name"]: m for m in get("/api/tags").get("models", [])}
+    tag = tags.get(name) or tags.get(f"{name}:latest")
+    if tag is None:
+        raise SystemExit(f"local model {name!r} is not installed in Ollama")
+    show = get("/api/show", {"model": name})
+    params = dict(ln.split(None, 1) for ln in (show.get("parameters") or "").splitlines() if ln.strip())
+    trained = next((v for k, v in (show.get("model_info") or {}).items() if k.endswith(".context_length")), None)
+    num_ctx = int(params["num_ctx"]) if "num_ctx" in params else None
+    info = {"tag": tag["name"], "digest": tag.get("digest"), "size_bytes": tag.get("size"),
+            "quantization": (show.get("details") or {}).get("quantization_level"),
+            "parameter_size": (show.get("details") or {}).get("parameter_size"),
+            "parent_model": (show.get("details") or {}).get("parent_model"),
+            "num_ctx": num_ctx, "trained_context_length": trained,
+            "ollama_version": get("/api/version").get("version"), "api_base": api_base}
+    if num_ctx is None or num_ctx > LOCAL_MAX_CONTEXT or (trained and num_ctx > int(trained)):
+        raise SystemExit(f"refusing local model: num_ctx {num_ctx} exceeds the {LOCAL_MAX_CONTEXT} "
+                         f"(trained {trained}) context limit")
+    return info
+
+
 def run(args: argparse.Namespace) -> int:
     out = Path(args.out).resolve()
     if out.is_relative_to(CODE_ROOT) and not args.allow_in_repo:
@@ -271,20 +346,30 @@ def run(args: argparse.Namespace) -> int:
         now = git_commit(args.allow_dirty)
         if now["commit"] != manifest["hydrameda"]["commit"]:
             raise SystemExit(f"resume refused: HEAD {now['commit']} != frozen {manifest['hydrameda']['commit']}")
+        if manifest.get("local_model") and not args.test_hooks:
+            cur = local_model_info(manifest["model"], manifest["local_model"]["api_base"])
+            if cur["digest"] != manifest["local_model"]["digest"]:
+                raise SystemExit("resume refused: the local model digest changed since the run started")
     else:
         if out.exists():
             raise SystemExit(f"{out} exists; use --resume or a new directory")
         if args.model not in PRICES and not args.test_hooks:
             raise SystemExit(f"no verified price for {args.model!r}")
         price = PRICES.get(args.model)
+        local = bool(price and price.local)
+        local_info = (local_model_info(args.model, str(price.api_base))
+                      if price and price.local and not args.test_hooks else None)
         out.mkdir(parents=True)
         manifest = {
             "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "hydrameda": git_commit(args.allow_dirty),
             "dataset": {"path": str(args.dataset), "sha256": hashlib.sha256(Path(args.dataset).read_bytes()).hexdigest()},
             "model": args.model, "price": price.__dict__ if price else "test-hooks",
-            "settings": {**DEFAULT_SETTINGS, **json.loads(args.settings)},
+            "settings": {**(LOCAL_SETTINGS if local else DEFAULT_SETTINGS), **json.loads(args.settings)},
             "fallback": "disabled (one model for every role)", "coder_backend": "llm",
+            "experiment": "local" if local else "cloud",
+            "local_model": local_info, "hardware": hardware() if local else None,
+            "driver_timeout_s": args.driver_timeout or (LOCAL_DRIVER_TIMEOUT_S if local else DRIVER_TIMEOUT_S),
             "cap_usd": args.cap_usd, "seed": args.seed, "sample": args.sample,
             "modes": list(MODES) if args.mode == "both" else [args.mode],
             "task_ids": select_tasks(problems, args.sample, args.seed),
@@ -298,11 +383,13 @@ def run(args: argparse.Namespace) -> int:
     rows = [json.loads(x) for x in results_path.read_text().splitlines() if x.strip()] if results_path.exists() else []
     done = {(r["mode"], r["task_id"]): r for r in rows}
     key = _provider_key(manifest["model"]) if not args.test_hooks else ("", None)
-    if not args.test_hooks and not key[1]:
+    local_run = manifest.get("experiment") == "local"
+    if not args.test_hooks and not local_run and not key[1]:
         raise SystemExit(f"{key[0]} is not set")
+    driver_timeout = int(manifest.get("driver_timeout_s") or args.driver_timeout or DRIVER_TIMEOUT_S)
     probe_file = out / "probe.json"
     prior_ok = probe_file.exists() and json.loads(probe_file.read_text(encoding="utf-8")).get("ok") is True
-    if not args.test_hooks and not prior_ok:  # a failed probe is retried on --resume, never trusted
+    if not args.test_hooks and not local_run and not prior_ok:  # a failed probe is retried on --resume, never trusted
         pr = probe(out, manifest["model"], ledger, key, manifest["settings"])
         if probe_file.exists():  # keep every earlier probe record
             n = len(list(out.glob("probe.failed-*.json"))) + 1
@@ -316,7 +403,9 @@ def run(args: argparse.Namespace) -> int:
     for official_id in manifest["task_ids"]:
         for mode in manifest["modes"]:
             prev = done.get((mode, official_id))
-            if prev and (prev["outcome"] == "SCORED" or (prev["outcome"] == "INFRA_ERROR" and not args.retry_infra)):
+            # Wrong answers and model failures are final; only INFRA_ERROR may be retried.
+            if prev and (prev["outcome"] in ("SCORED", "MODEL_FAILURE")
+                         or (prev["outcome"] == "INFRA_ERROR" and not args.retry_infra)):
                 continue
             attempt = (prev.get("attempt", 0) + 1) if prev else 1
             slug = official_id.replace("/", "-").lower()
@@ -337,11 +426,11 @@ def run(args: argparse.Namespace) -> int:
             with open(unit / "driver.log", "w", encoding="utf-8") as log:
                 try:
                     proc = subprocess.run(cmd, env=task_env(unit, manifest["model"], key), cwd=unit,
-                                          stdout=log, stderr=subprocess.STDOUT, timeout=args.driver_timeout, check=False)
+                                          stdout=log, stderr=subprocess.STDOUT, timeout=driver_timeout, check=False)
                     if proc.returncode != 0:
                         note = f"driver exit {proc.returncode}"
                 except subprocess.TimeoutExpired:
-                    note = f"driver timeout after {args.driver_timeout}s"
+                    note = f"driver timeout after {driver_timeout}s"
             rfile = unit / "result.json"
             result = json.loads(rfile.read_text(encoding="utf-8")) if rfile.exists() else None
             outcome, why = classify(result, note)
@@ -351,6 +440,9 @@ def run(args: argparse.Namespace) -> int:
                 "hydrameda_verdict": (result or {}).get("hydrameda_verdict"),
                 "verdict_reason": (result or {}).get("verdict_reason"),
                 "repair_count": (result or {}).get("repair_count", 0),
+                "stopped_at": ((result or {}).get("interrupt") or {}).get("action") or (result or {}).get("task_state"),
+                "pipeline_status": (result or {}).get("status"),
+                "model_failure": (result or {}).get("model_failure"),
                 "usage": (result or {}).get("usage"), "elapsed_s": round(time.time() - t0, 2),
                 "official_status": None, "official_detail": None, "code_sha256": None,
                 "plus_status": None, "plus_detail": None,
@@ -374,7 +466,7 @@ def run(args: argparse.Namespace) -> int:
             rows.append(row)
             print(f"{official_id:16s} {mode:9s} {row['outcome']:11s} verdict={row['hydrameda_verdict']} "
                   f"official={row['official_status']} plus={row['plus_status']} cost=${(row['usage'] or {}).get('cost_usd', 0):.4f}", flush=True)
-            if row["outcome"] == "BUDGET_STOP":
+            if row["outcome"] in ("BUDGET_STOP", "CONFIG_STOP"):
                 stop = True
                 break
         if stop:
@@ -400,7 +492,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dataset-sha256", default=HUMANEVAL_SHA256)
     ap.add_argument("--plus-dataset", type=lambda v: Path(v) if v else None, default=PLUS_DATASET,
                     help="secondary HumanEval+ scorer; pass '' to disable")
-    ap.add_argument("--driver-timeout", type=int, default=DRIVER_TIMEOUT_S)
+    ap.add_argument("--driver-timeout", type=int, default=None,
+                    help=f"default {DRIVER_TIMEOUT_S}s cloud, {LOCAL_DRIVER_TIMEOUT_S}s local")
     ap.add_argument("--allow-dirty", action="store_true", help="tests only")
     ap.add_argument("--allow-in-repo", action="store_true", help="tests only")
     ap.add_argument("--test-hooks", default=None, help="tests only: fake model/verifier module")

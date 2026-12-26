@@ -68,6 +68,24 @@ def _check_isolation(task_dir: Path) -> None:
         raise SystemExit("benchmark uses the default coder backend (llm)")
 
 
+# Exceptions caused by what the model returned (empty, unparsable or schema-invalid output), as
+# opposed to the provider or the harness failing. Matched by class name along the cause chain so
+# the driver does not import product internals just to classify.
+MODEL_OUTPUT_ERRORS = ("MalformedResponseError", "StructuredOutputValidationError", "JSONDecodeError",
+                       "ValidationError")
+
+
+def model_failure(exc: BaseException) -> str | None:
+    seen: set[int] = set()
+    e: BaseException | None = exc
+    while e is not None and id(e) not in seen:
+        seen.add(id(e))
+        if type(e).__name__ in MODEL_OUTPUT_ERRORS:
+            return f"{type(e).__name__}: {str(e)[:300]}"
+        e = e.__cause__ or e.__context__
+    return None
+
+
 def _load_hooks(path: str | None) -> Any:
     if not path:
         return None
@@ -150,9 +168,12 @@ def run_baseline(task: dict[str, Any], model: str, max_tokens: int) -> dict[str,
     resp = litellm.completion(model=model, messages=[{"role": "user", "content": baseline_prompt(task)}],
                               max_tokens=max_tokens)
     content = resp.choices[0].message.content
+    code = extract_code(content)
     return {"hydrameda_verdict": None, "verdict_reason": "baseline (no pipeline)", "repair_count": 0,
-            "code": extract_code(content), "module_file": "module.py" if content else None,
-            "infra_verifier": False}
+            "code": code, "module_file": "module.py" if content else None,
+            "infra_verifier": False,
+            # Scored as written (an empty answer fails the official tests); flagged, not INFRA.
+            "model_failure": None if code and code.strip() else "empty or missing code in the reply"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -207,7 +228,8 @@ def main(argv: list[str] | None = None) -> int:
         result["driver_error"] = None
     except Exception as e:  # noqa: BLE001 - any crash is recorded, never counted as a verdict
         result = {"hydrameda_verdict": None, "code": None, "repair_count": 0, "infra_verifier": False,
-                  "driver_error": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc()[-4000:]}
+                  "driver_error": f"{type(e).__name__}: {e}", "model_failure": model_failure(e),
+                  "traceback": traceback.format_exc()[-4000:]}
     result["elapsed_s"] = round(time.time() - t0, 2)
     result["usage"] = meter.totals()
     (task_dir / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")

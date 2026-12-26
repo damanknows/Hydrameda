@@ -17,12 +17,15 @@ import pytest
 
 from evaluation import bench_driver, bench_run
 from evaluation.bench_meter import (
+    LOCAL_MAX_CONTEXT,
     PRICES,
     BudgetExceeded,
     Ledger,
     MeteredCompletion,
+    PinViolation,
     Price,
     classify_error,
+    is_local_endpoint,
     worst_case_input_tokens,
 )
 from evaluation.humaneval_official import HUMANEVAL_PLUS_SHA256, load_problems
@@ -351,9 +354,16 @@ def test_error_classification() -> None:
 
 
 def test_prices_are_from_official_model_pages() -> None:
-    for model, p in PRICES.items():
-        assert p.model == model and p.input_per_m > 0 and p.output_per_m > 0
+    cloud = {m: p for m, p in PRICES.items() if not p.local}
+    assert set(cloud) == {"cerebras/gpt-oss-120b", "groq/openai/gpt-oss-120b"}
+    for model, p in cloud.items():
+        assert p.model == model and p.input_per_m > 0 and p.output_per_m > 0 and p.api_base is None
         assert p.source_url.startswith(("https://inference-docs.cerebras.ai/", "https://console.groq.com/docs/"))
+    # Local entries are $0 and may only name the loopback Ollama endpoint and the 32K context.
+    for model, p in PRICES.items():
+        if p.local:
+            assert model.startswith("ollama_chat/") and p.input_per_m == p.output_per_m == 0.0
+            assert is_local_endpoint(p.api_base) and p.max_context == LOCAL_MAX_CONTEXT == 32_768
 
 
 # --------------------------------------------------------------------------- pre-run probe
@@ -405,3 +415,144 @@ def test_failed_probe_is_retried_on_resume(tmp_path: Path, monkeypatch: pytest.M
     assert calls == ["probe", "probe"]
     assert (tmp_path / "run" / "probe.failed-1.json").exists()
     assert json.loads((tmp_path / "run" / "probe.json").read_text())["ok"] is True
+
+
+# --------------------------------------------------------------------------- local Ollama mode
+LOCAL = "ollama_chat/qwen2.5-coder-3b-32k"
+
+
+def _local_meter(tmp: Path, transport: Any, **settings: Any) -> MeteredCompletion:
+    return MeteredCompletion(transport, PRICES[LOCAL], Ledger(tmp / "l.json", 0.01),
+                             {"temperature": 0.1, "seed": 7, **settings}, tmp / "c.jsonl")
+
+
+def test_local_meter_only_reaches_loopback_ollama(tmp_path: Path) -> None:
+    sent: list[dict[str, Any]] = []
+
+    def transport(**kw: Any) -> Any:
+        sent.append(kw)
+        return _resp(10, 5)
+
+    m = _local_meter(tmp_path, transport)
+    m(model=LOCAL, messages=[{"role": "user", "content": "hi"}], max_tokens=8,
+      api_key="csk-should-be-dropped", api_base="http://localhost:11434")
+    assert sent[0]["api_base"] == "http://127.0.0.1:11434" and "api_key" not in sent[0]
+    assert sent[0]["seed"] == 7 and sent[0]["num_retries"] == 0
+    assert m.records[0].cost_usd == 0.0
+    # Another model (a cloud fallback) or another endpoint is refused and never sent.
+    for kw in ({"model": "cerebras/gpt-oss-120b"}, {"model": "ollama_chat/qwen2.5-coder-3b-64k"},
+               {"model": LOCAL, "api_base": "https://api.cerebras.ai/v1"},
+               {"model": LOCAL, "api_base": "http://10.0.0.5:11434"},
+               {"model": LOCAL, "base_url": "http://127.0.0.1:4000/v1"}):
+        with pytest.raises(PinViolation):
+            m(messages=[{"role": "user", "content": "hi"}], max_tokens=8, **kw)
+    assert len(sent) == 1
+    with pytest.raises(PinViolation):  # a local price pointing anywhere else cannot even be built
+        MeteredCompletion(transport, Price(LOCAL, 0, 0, 32_768, "x", "x", local=True,
+                                           api_base="https://ollama.example.com"),
+                          Ledger(tmp_path / "l2.json", 0.01), {}, tmp_path / "c2.jsonl")
+    assert classify_error(PinViolation("x")) == "pin_violation"
+    assert bench_run.classify({"usage": {"errors": ["pin_violation"]}}, None)[0] == "CONFIG_STOP"
+
+
+def test_local_meter_flags_truncation(tmp_path: Path) -> None:
+    def cut(**kw: Any) -> Any:
+        r = _resp(30_000, 8)
+        r.choices[0].finish_reason = "length"
+        return r
+
+    m = _local_meter(tmp_path, cut)
+    m(model=LOCAL, messages=[{"role": "user", "content": "x"}], max_tokens=8)
+    rec = m.records[0]
+    assert rec.output_truncated and rec.finish_reason == "length"
+    assert not rec.prompt_truncation_suspect  # 30_000 + 8 fits in 32_768
+    m(model=LOCAL, messages=[{"role": "user", "content": "x" * 200_000}], max_tokens=4096)
+    assert m.records[1].prompt_truncation_suspect  # >= 33K tokens even at 6 bytes/token
+    t = m.totals()
+    assert t["output_truncated_calls"] == 2 and t["prompt_truncation_suspect_calls"] == 1
+
+
+def test_local_task_env_never_carries_a_provider_key(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    for k in ("CEREBRAS_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY", "LITELLM_MASTER_KEY"):
+        monkeypatch.setenv(k, "should-not-pass")
+    key = bench_run._provider_key(LOCAL)
+    assert key == ("", None)
+    env = bench_run.task_env(tmp_path, LOCAL, ("CEREBRAS_API_KEY", "leak"))  # even if one is handed in
+    assert not [k for k in env if k.endswith("_KEY")]
+    roles = {k: v for k, v in env.items() if k.endswith("_MODEL")}
+    assert len(roles) == 7 and set(roles.values()) == {LOCAL}
+
+
+def test_local_router_chain_has_no_fallback(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from hydra_router.registry import ModelRegistry, ModelRole
+    for k, v in bench_run.task_env(tmp_path, LOCAL, ("", None)).items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("CEREBRAS_API_KEY", "present-but-unused")
+    reg = ModelRegistry(root_dir=tmp_path)
+    for role in ModelRole:
+        chain = reg.get_active_models(role)
+        assert [s.model for s in chain] == [LOCAL], role
+
+
+def test_model_failure_is_separate_and_not_retried() -> None:
+    from hydra_router.exceptions import MalformedResponseError
+    try:
+        try:
+            raise MalformedResponseError(model=LOCAL, provider="ollama_chat", message="empty")
+        except MalformedResponseError as inner:
+            raise RuntimeError("node crashed") from inner
+    except RuntimeError as e:
+        assert bench_driver.model_failure(e) and "MalformedResponseError" in bench_driver.model_failure(e)
+    assert bench_driver.model_failure(RuntimeError("docker died")) is None
+    res = {"usage": {"errors": []}, "driver_error": "RuntimeError: x", "model_failure": "MalformedResponseError: e"}
+    assert bench_run.classify(res, None)[0] == "MODEL_FAILURE"
+    res["model_failure"] = None
+    assert bench_run.classify(res, None)[0] == "INFRA_ERROR"
+    # A transport error still wins: an Ollama timeout is infrastructure, not the model's fault.
+    res.update(model_failure="x", usage={"errors": ["timeout"]})
+    assert bench_run.classify(res, None)[0] == "INFRA_ERROR"
+
+
+def test_local_model_info_refuses_oversized_context(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+    import urllib.request
+
+    def fake(ctx: int) -> Any:
+        replies = {"/api/tags": {"models": [{"name": "qwen2.5-coder-3b-32k:latest", "digest": "abc", "size": 1}]},
+                   "/api/show": {"parameters": f"num_ctx                        {ctx}",
+                                 "details": {"quantization_level": "Q4_K_M"},
+                                 "model_info": {"qwen2.context_length": 32768}},
+                   "/api/version": {"version": "0.0.0"}}
+
+        def urlopen(req: Any, timeout: float = 0) -> Any:
+            path = "/" + req.full_url.split("/", 3)[3]
+            return io.BytesIO(json.dumps(replies[path]).encode())
+        return urlopen
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake(32768))
+    info = bench_run.local_model_info(LOCAL, "http://127.0.0.1:11434")
+    assert (info["digest"], info["num_ctx"], info["quantization"]) == ("abc", 32768, "Q4_K_M")
+    monkeypatch.setattr(urllib.request, "urlopen", fake(64000))
+    with pytest.raises(SystemExit, match="exceeds"):
+        bench_run.local_model_info(LOCAL, "http://127.0.0.1:11434")
+
+
+@needs_sandbox
+def test_local_end_to_end_with_fake_model(tmp_path: Path) -> None:
+    """Whole local run with the fake transport: every call pinned to the local model and endpoint."""
+    good = "HumanEval/34"
+    hooks = _hooks(tmp_path, {"code": {PROBLEMS[good]["entry_point"]: _canonical(good)}})
+    args = ["--out", str(tmp_path / "run"), "--model", LOCAL, "--sample", str(SAMPLE), "--seed", str(SEED),
+            "--test-hooks", str(hooks), "--allow-dirty", "--cap-usd", "0.01", "--plus-dataset", ""]
+    assert bench_run.main(args) == 0
+    man = json.loads((tmp_path / "run" / "manifest.json").read_text())
+    assert man["experiment"] == "local" and man["settings"]["seed"] == 20261226
+    assert man["settings"]["timeout"] == 900.0 and man["driver_timeout_s"] == bench_run.LOCAL_DRIVER_TIMEOUT_S
+    calls = _calls(tmp_path)
+    assert calls and {c["model"] for c in calls} == {LOCAL}
+    recs = [json.loads(x) for p in (tmp_path / "run" / "units").rglob("calls.jsonl") for x in p.read_text().splitlines()]
+    assert recs and {r["api_base"] for r in recs} == {"http://127.0.0.1:11434"}
+    assert sum(r["cost_usd"] for r in recs) == 0.0
+    rows = {(r["mode"], r["task_id"]): r for r in _rows(tmp_path)}
+    assert rows[("hydrameda", good)]["outcome"] == "SCORED" and rows[("baseline", good)]["official_status"] == "PASS"
+    assert rows[("hydrameda", good)]["stopped_at"]

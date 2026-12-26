@@ -220,3 +220,46 @@ Each unit also holds `units/<mode>/<task>-a<n>/{task.json,calls.jsonl,result.jso
   `probe.failed-N.json`. No Hydrameda prompt or logic changed.
 * Because `--resume` refuses when HEAD differs from the manifest, the next pilot starts in a **new** run directory.
 
+
+## 13. Separate experiment: local model (written 2026-12-27, before any local run)
+
+This is a **different experiment** from the Cerebras one. Its results are never pooled, averaged or
+compared in one table row with cloud results; every report keeps them in separate tables.
+
+* **Model:** `ollama_chat/qwen2.5-coder-3b-32k`, the local Ollama tag from the adapter plan §8, for every
+  role (architect, planner, coder, repairer, reviewer, analyzers) and for the baseline. Same code, same
+  prompts, same graph as the cloud experiment; only the model differs.
+* **Context:** `num_ctx 32768`, the length the model was trained for. The runner reads `num_ctx` and the
+  trained `context_length` from Ollama and refuses to start if either is above 32,768.
+* **No cloud path, enforced:**
+  - The meter refuses (and never sends) any call that names another model or a non-loopback endpoint
+    (`PinViolation`, outcome `CONFIG_STOP`, the run stops). It strips any `api_key` and forces
+    `api_base=http://127.0.0.1:11434`.
+  - The task process gets no `*_API_KEY` at all, even if one is present in the shell or `.env`.
+  - Every role's router chain is the single local model.
+  - Tests: `tests/test_bench_runner.py::test_local_*`.
+* **Recorded in the manifest:** Ollama tag, digest, size, quantization (Q4_K_M), parameter count, `num_ctx`,
+  trained context length, Ollama version, endpoint, CPU, logical CPUs, RAM, GPUs and kernel. `--resume`
+  refuses if the digest has changed.
+* **Settings:** `temperature 0.1`, `seed 20261226`, per-call timeout 900 s, per-task driver timeout 7,200 s
+  (CPU-only inference runs at about 12 output tokens/s and 70 prompt tokens/s, measured 2026-12-27).
+  `seed` makes reruns closer, not bit-identical: CPU thread scheduling can still change results.
+* **Truncation:** every call records `finish_reason`. `output_truncated` is set when the model stopped
+  at `max_tokens`. `prompt_truncation_suspect` is set when the prompt plus the requested output does not
+  fit in 32,768 tokens (Ollama silently drops the start of such prompts). Both are counted per task and
+  reported; they are not INFRA_ERROR.
+* **Model failures are not INFRA_ERROR:**
+  - `MODEL_FAILURE` means the pipeline crashed on the model's own output (empty, unparsable or
+    schema-invalid). It has no Hydrameda verdict, is never retried and is reported on its own.
+  - A baseline reply with no code is scored as written (it fails the official tests) and flagged
+    `model_failure`.
+  - INFRA_ERROR stays limited to Ollama being down, timeouts, verifier or Docker failures, and driver
+    crashes not caused by model output. Only these are retried.
+* **Cost:** $0 in provider charges. The ledger still runs, with `--cap-usd 0.01`, and must end at $0.00.
+* **Order:** HumanEval/19 first, both modes. If that one task takes more than 30 minutes in total, the
+  local pilot stops there. Otherwise the same fixed list as the cloud pilot runs, in a new directory.
+* **Expectation stated in advance:** a 3B model is expected to score well below gpt-oss-120b. The local
+  experiment measures how the pipeline behaves with a weak local model; it is not a capability claim.
+
+The commit that adds this section is the new frozen version for **both** pilots (local and Cerebras).
+Earlier run directories cannot be resumed under it.

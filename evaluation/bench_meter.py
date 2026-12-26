@@ -23,6 +23,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,21 @@ class Price:
     max_context: int      # provider max context for the account tier in use
     source_url: str
     checked: str          # date the official page was read
+    local: bool = False   # local Ollama model: $0, only the loopback endpoint below is allowed
+    api_base: str | None = None
+
+
+# The only endpoints a local-model run may reach. A local run never carries a cloud key and never
+# falls back to a cloud model; see MeteredCompletion and docs/EXPERIMENT_PROTOCOL.md section 13.
+LOCAL_ENDPOINTS = ("http://127.0.0.1:11434", "http://localhost:11434")
+LOCAL_MAX_CONTEXT = 32_768  # qwen2.5-coder-3b was trained for 32K; anything larger is refused
+
+
+def is_local_endpoint(url: str | None) -> bool:
+    if not url:
+        return False
+    u = urlsplit(url.rstrip("/"))
+    return f"{u.scheme}://{u.hostname}:{u.port}" in LOCAL_ENDPOINTS and u.path in ("", "/")
 
 
 # Official model pages, read 2026-12-26 (see docs/EXPERIMENT_PROTOCOL.md).
@@ -43,6 +59,10 @@ PRICES: dict[str, Price] = {
     "groq/openai/gpt-oss-120b": Price(
         "groq/openai/gpt-oss-120b", 0.33, 0.71, 131_072,
         "https://console.groq.com/docs/model/openai/gpt-oss-120b", "2026-12-26"),
+    # Local Ollama tag created from plan section 8 (num_ctx 32768). No charge.
+    "ollama_chat/qwen2.5-coder-3b-32k": Price(
+        "ollama_chat/qwen2.5-coder-3b-32k", 0.0, 0.0, LOCAL_MAX_CONTEXT,
+        "local Ollama, no charge", "2026-12-27", local=True, api_base="http://127.0.0.1:11434"),
 }
 
 # A token is never shorter than ~1 byte of UTF-8 for these tokenizers; counting every byte as a
@@ -57,6 +77,10 @@ def call_cost(price: Price, prompt_tokens: int, completion_tokens: int) -> float
 
 class BudgetExceeded(RuntimeError):
     """Raised before sending a call whose worst-case cost would break the cap."""
+
+
+class PinViolation(BudgetExceeded):
+    """A call asked for another model or endpoint than the pinned one; refused, never sent."""
 
 
 class Ledger:
@@ -110,10 +134,12 @@ class Ledger:
 
 # Error kinds that are the provider's/infrastructure's fault, never the generated code's.
 INFRA_KINDS = ("rate_limit", "timeout", "connection", "auth", "billing", "server_error",
-               "context_length", "budget", "provider_error")
+               "context_length", "budget", "pin_violation", "provider_error")
 
 
 def classify_error(exc: BaseException) -> str:
+    if isinstance(exc, PinViolation):
+        return "pin_violation"
     if isinstance(exc, BudgetExceeded):
         return "budget"
     name = type(exc).__name__.lower()
@@ -156,6 +182,10 @@ class CallRecord:
     cost_basis: str          # "usage" | "worst_case" | "not_sent"
     error_kind: str | None
     error: str | None
+    finish_reason: str | None = None
+    api_base: str | None = None
+    output_truncated: bool = False         # the model stopped at max_tokens
+    prompt_truncation_suspect: bool = False  # prompt (+ requested output) did not fit the context
 
 
 class MeteredCompletion:
@@ -169,12 +199,24 @@ class MeteredCompletion:
         self.settings = dict(settings)
         self.log_path = Path(log_path)
         self.records: list[CallRecord] = []
+        if price.local and not is_local_endpoint(price.api_base):
+            raise PinViolation(f"local model {price.model!r} must use a loopback Ollama endpoint, "
+                               f"not {price.api_base!r}")
 
     def __call__(self, **kwargs: Any) -> Any:
         model = kwargs.get("model")
         if model != self.price.model:
             # Pin violation is a harness/config error: refuse rather than call another model.
-            raise BudgetExceeded(f"model {model!r} is not the pinned model {self.price.model!r}")
+            raise PinViolation(f"model {model!r} is not the pinned model {self.price.model!r}")
+        if self.price.local:
+            asked = kwargs.get("api_base") or kwargs.get("base_url")
+            if asked and not is_local_endpoint(str(asked)):
+                raise PinViolation(f"endpoint {asked!r} is not the local Ollama endpoint")
+            kwargs.pop("base_url", None)
+            kwargs.pop("api_key", None)  # a local run never carries a provider key
+            kwargs["api_base"] = self.price.api_base
+        if "seed" in self.settings:
+            kwargs["seed"] = self.settings["seed"]
         for k in ("fallbacks", "context_window_fallbacks", "num_retries"):
             kwargs.pop(k, None)
         kwargs["num_retries"] = 0  # retries are decided by the run orchestrator, not hidden here
@@ -192,7 +234,11 @@ class MeteredCompletion:
                          max_tokens=max_tokens, temperature=kwargs.get("temperature"),
                          messages=messages, response=None, prompt_tokens=None, completion_tokens=None,
                          reserved_usd=round(reserve, 6), cost_usd=0.0, cost_basis="not_sent",
-                         error_kind=None, error=None)
+                         error_kind=None, error=None, api_base=kwargs.get("api_base"))
+        # No tokenizer emits more than ~6 UTF-8 bytes per token for code/English, so this is a
+        # lower bound on prompt tokens: if even it does not fit, the prompt will be cut.
+        if in_worst // 6 + max_tokens > self.price.max_context:
+            rec.prompt_truncation_suspect = True
         try:
             self.ledger.reserve(reserve)
         except BudgetExceeded as e:
@@ -225,6 +271,11 @@ class MeteredCompletion:
             rec.response = resp.choices[0].message.content
         except (AttributeError, IndexError, TypeError):
             rec.response = None
+        fr = getattr((getattr(resp, "choices", None) or [None])[0], "finish_reason", None)
+        rec.finish_reason = fr if isinstance(fr, str) else None
+        rec.output_truncated = rec.finish_reason == "length" or (isinstance(c, int) and c >= max_tokens)
+        if isinstance(p, int) and p + max_tokens > self.price.max_context:
+            rec.prompt_truncation_suspect = True  # Ollama silently drops the start of such prompts
         self.ledger.settle(reserve, actual)
         self._log(rec)
         return resp
@@ -241,5 +292,8 @@ class MeteredCompletion:
             "completion_tokens": sum(r.completion_tokens or 0 for r in self.records),
             "cost_usd": round(sum(r.cost_usd for r in self.records), 6),
             "worst_case_charged_calls": sum(r.cost_basis == "worst_case" for r in self.records),
+            "output_truncated_calls": sum(r.output_truncated for r in self.records),
+            "prompt_truncation_suspect_calls": sum(r.prompt_truncation_suspect for r in self.records),
+            "call_seconds": round(sum(r.duration_s for r in self.records), 2),
             "errors": [r.error_kind for r in self.records if r.error_kind],
         }
