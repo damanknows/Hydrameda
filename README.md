@@ -23,7 +23,7 @@ What has been measured with independent tests, by re-scoring saved code offline 
 
 | Task set (30-task run, 2026-11-04) | Tasks | What was measured | Result |
 |---|---|---|---|
-| HumanEval/0–9 (official prompts) | 10 | Official `check()` on the saved final code (after ≤3 self-repair cycles) | **10/10 pass** the official tests. Hydrameda's own verdict agreed on all 10 |
+| HumanEval/0–9 | 10 | Official `check()` on the saved final code (after ≤3 self-repair cycles) | 10/10 pass the official tests, **but the prompts contained those official tests**, so this is **not a valid HumanEval result** (`docs/BENCHMARK_VALIDITY.md` §7). A leak-free re-run is needed |
 | SecurityEval CWE-020/022 prompts | 10 | Static analysis only (no official tests exist) | 8 produced code; 0 Bandit findings under all rules; 1 shadowed `flask` with a stub. **Correctness not established; needs manual review** |
 | Custom repo tasks (formerly mislabelled "RepoBench") | 10 | The model's own tests only | 8/10 self-verified. **No independent result** |
 

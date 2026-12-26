@@ -3,11 +3,16 @@
 Read-only review. No model calls, nothing re-run, no result files changed.
 Branch `fix/security-and-reliability-remediation` @ `d1505cc`.
 
-## Verdicts (updated 2026-12-26, after the offline re-score in §6)
+## Verdicts (updated 2026-12-26, after the offline re-score in §6 and the prompt-leak finding in §7)
+
+> **Correction.** The first version of this review called the 30-task HumanEval portion "RE-SCORED, 10/10".
+> That missed that `benchmarks/combined_research_30.jsonl` and `benchmarks/humaneval_full.jsonl` embed the
+> official `check()` tests in every HumanEval prompt (§7). The re-score numbers are correct as measurements
+> of the saved code, but they are not evidence of benchmark performance.
 
 | Result set / portion | Verdict | Evidence |
 |---|---|---|
-| 30-task combined, **HumanEval** (10) | **RE-SCORED: 10/10 pass the official tests.** Hydrameda's verdict agrees on all 10 | §6; `benchmarks/rescore/2026-12-26/` |
+| 30-task combined, **HumanEval** (10) | **CONTAMINATED — NEEDS RE-RUN.** The saved code passes the official tests (10/10), but every prompt contained those same official tests (§7), so this measures "can pass tests it was shown", not HumanEval performance | §6, §7; `benchmarks/rescore/2026-12-26/` |
 | 30-task combined, **SecurityEval** (10) | **NOT VERIFIABLE AS CORRECT** (static analysis only). 8 have saved code with 0 Bandit findings under all rules; 1 of those 8 (`sec-cwe-020-codeql-3`) shadowed `flask`, so its tests ran against a stub. All 8 need manual review | §6 |
 | 30-task combined, **custom repo tasks** (10; formerly labelled "RepoBench") | **SELF-VERIFIED ONLY.** No independent tests exist, and this is not the published RepoBench | §3 |
 | 5-task mini, HumanEval (2) | **RE-SCORED: 1 graded, official PASS, Hydrameda agrees. 1 MISSING CODE** (rejected at the spec gate; its branch holds an unrelated 2026-11-03 commit) | §6 |
@@ -15,7 +20,7 @@ Branch `fix/security-and-reliability-remediation` @ `d1505cc`.
 | Full HumanEval (164) and full SecurityEval (121) | **CANNOT DETERMINE** | No result file, log or archive exists on this machine (§1) |
 
 The headline **26/30 = 86.7% is not a benchmark score**:
-* 10 of the 30 are HumanEval/0–9, the first ten and among the easiest HumanEval problems. These are now officially verified (10/10).
+* 10 of the 30 are HumanEval/0–9, the first ten and among the easiest HumanEval problems. Their saved code passes the official tests (10/10), but the prompts included those tests (§7), so this is not a valid HumanEval result.
 * 10 are SecurityEval prompts, which have no executable reference tests.
 * 10 are custom prompts checked only by the model's own tests.
 
@@ -122,7 +127,7 @@ I made no doc edits here (read-only phase); these are listed for your review.
 
 **Tooling**
 * `evaluation/humaneval_official.py` (host), `evaluation/humaneval_runner.py` (trusted, in-container), `evaluation/humaneval_child.py` (runs the generated code), `evaluation/rescore_saved.py` (driver). No model calls.
-* Official dataset: `https://github.com/openai/human-eval/raw/master/data/HumanEval.jsonl.gz`, SHA-256 `b796127e635a67f93fb35c04f4cb03cf06f38c8072ee7cee8833d7bee06979ef`, pinned in code (`HUMANEVAL_SHA256`). The file is not committed; see `benchmarks/official/humaneval/README.md`.
+* Official dataset: `https://github.com/openai/human-eval/raw/master/data/HumanEval.jsonl.gz`, SHA-256 `b796127e635a67f93fb35c04f4cb03cf06f38c8072ee7cee8833d7bee06979ef`, pinned in code (`HUMANEVAL_SHA256`). It is committed with its MIT license under `benchmarks/official/humaneval/` (commit `1a0702a`).
 
 **Sandbox**
 * `hydrameda-verifier:latest` with `--network none --cap-drop ALL --read-only --security-opt no-new-privileges --user 10001:10001 --pids-limit 64 --memory 256m --cpus 1`.
@@ -168,4 +173,35 @@ Caveats:
 
 ### Custom repo tasks
 These were not re-scored: no independent tests exist. Treat their 8/10 as self-verified only.
+
+## 7. Prompt leak: official tests inside the HumanEval prompts (found 2026-12-26)
+
+**Finding.** Every HumanEval prompt in the historical suite files contains the official test suite:
+
+| Suite file | HumanEval prompts | Prompts containing `def check(candidate)` |
+|---|---|---|
+| `benchmarks/humaneval_full.jsonl` | 164 | **164** |
+| `benchmarks/combined_research_30.jsonl` | 10 | **10** |
+| `benchmarks/mini_sec_humaneval.jsonl` | 2 | 0 (paraphrased prompts) |
+
+Each leaky prompt reads: implement the function, then *"In `test_module.py`, import … and run the following
+official OpenAI HumanEval ground-truth test suite"*, followed by the full official `check()` body
+(e.g. `head -c 1500 benchmarks/humaneval_full.jsonl`). The pipeline then verified generated code against those
+same tests. Count command:
+`python3 -c "import json;L=[json.loads(l) for l in open('benchmarks/humaneval_full.jsonl')];print(sum('def check(candidate)' in x['prompt'] for x in L))"` → `164`.
+
+**Consequences.**
+* The combined30 HumanEval result (10/10) and any full-HumanEval run made from `humaneval_full.jsonl` are
+  **contaminated**: the model saw the grading tests. Verdict: **NEEDS RE-RUN** with leak-free prompts.
+* The mini-run HumanEval/0 result (1 graded, PASS) used a paraphrased prompt with no tests and is not affected,
+  but n = 1 supports no rate.
+* Hydrameda's agreement with the official verdict on those 10 tasks says little about false accepts: Hydrameda's
+  own pytest run *was* the official test.
+
+**Fix.** `evaluation/bench_run.py` (see `docs/EXPERIMENT_PROTOCOL.md`) gives the model only the official
+`prompt` (signature + docstring) and `entry_point`. Official tests run only after Hydrameda's verdict is final.
+`tests/test_bench_runner.py::test_end_to_end_structured_verdicts_and_no_leakage` inspects every prompt sent to a
+fake model and fails if any official test line, the canonical solution, `METADATA`, or an earlier task's output
+appears (mutation-checked: appending the official test to the prompt makes it fail).
+The legacy `evaluate_benchmark.py` is marked as not for reported results.
 
