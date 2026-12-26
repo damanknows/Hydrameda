@@ -1537,7 +1537,8 @@ def node_consolidator(state: HydramedaState) -> HydramedaState:
         state["manifest_hash"] = manifest.manifest_hash
 
     tech_passed = (state.get("technical_verification_status") == "PASSED" or (state.get("status") == "PASSED" and state.get("verifier_exit_code") == 0))
-    semantic_passed = (state.get("semantic_compliance_status") in ("PASSED", "WARNING", None))
+    # Fail closed: a missing semantic compliance verdict is not a pass.
+    semantic_passed = (state.get("semantic_compliance_status") in ("PASSED", "WARNING"))
     is_verified = bool(tech_passed and semantic_passed and state.get("status") == "PASSED")
 
     if manifest and is_verified:

@@ -27,6 +27,22 @@ PROTECTED_PATHS = {
     ".ssh", ".bashrc", ".profile", ".gitconfig"
 }
 
+# Files that control the verification harness or interpreter start-up. Agent-generated changes
+# must never create or modify these: doing so lets generated code influence how it is verified
+# (e.g. a conftest.py hook forcing tests to pass, a sitecustomize.py patching the interpreter,
+# or a forged verification record).
+HARNESS_CONTROL_FILES = {
+    "conftest.py", "sitecustomize.py", "usercustomize.py",
+    "pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml", ".coveragerc",
+    "mypy.ini", ".mypy.ini", "ruff.toml", ".ruff.toml", ".bandit",
+    ".hydrameda_verification.json",
+}
+HARNESS_CONTROL_SUFFIXES = (".pth",)
+
+# Conservative allowlist for agent-supplied relative paths. Paths are later interpolated into
+# verification commands, so shell metacharacters and whitespace are rejected outright.
+SAFE_PATH_COMPONENT = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*$")
+
 # External framework packages that must never be shadowed or created as local stubs
 PROTECTED_SHADOW_PACKAGES = {
     "litellm", "langgraph", "tree_sitter_language_pack", "pytest", "ruff",
@@ -83,7 +99,23 @@ class PatchValidator:
             if part in PROTECTED_PATHS or part_lower == ".git" or part_lower.startswith(".git/"):
                 raise ValidationError(f"Modification of protected path is prohibited: '{clean_path}' (contains '{part}')")
 
-        # 6. Check intermediate components for symlink escapes
+        # 6. Character allowlist per component (rejects shell metacharacters, whitespace,
+        #     hidden files/dirs and leading dashes that could be parsed as tool options)
+        for part in parts:
+            if not SAFE_PATH_COMPONENT.match(part):
+                raise ValidationError(
+                    f"Unsafe path component '{part}' in '{clean_path}': only [A-Za-z0-9_.-] allowed, "
+                    "no leading '.' or '-'."
+                )
+
+        # 7. Verification-harness and interpreter start-up files are never agent-writable
+        basename = parts[-1].lower() if parts else ""
+        if basename in HARNESS_CONTROL_FILES or basename.endswith(HARNESS_CONTROL_SUFFIXES):
+            raise ValidationError(
+                f"Modification of verification-harness control file is prohibited: '{clean_path}'"
+            )
+
+        # 8. Check intermediate components for symlink escapes
         curr = self.target_worktree
         for part in parts:
             curr = curr / part
@@ -99,14 +131,14 @@ class PatchValidator:
                     if p_comp in PROTECTED_PATHS:
                         raise ValidationError(f"Symlink points to protected path: '{clean_path}' -> '{resolved_link}'")
 
-        # 7. Resolve against target worktree and verify strict boundary containment
+        # 9. Resolve against target worktree and verify strict boundary containment
         target_file = (self.target_worktree / clean_path).resolve()
         try:
             target_file.relative_to(self.target_worktree)
         except ValueError:
             raise ValidationError(f"Path escapes worktree boundary: '{clean_path}' -> '{target_file}'")
 
-        # 8. Check if target itself is a symlink pointing outside
+        # 10. Check if target itself is a symlink pointing outside
         if (self.target_worktree / clean_path).is_symlink():
             resolved_link = (self.target_worktree / clean_path).resolve()
             try:

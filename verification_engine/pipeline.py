@@ -1,8 +1,14 @@
 """Independent Verification Pipeline executing the 8 required deterministic checks."""
 import re
+import shlex
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
+from code_engine.patch_validator import (
+    HARNESS_CONTROL_FILES,
+    HARNESS_CONTROL_SUFFIXES,
+    SAFE_PATH_COMPONENT,
+)
 from verification_engine.models import CheckName, CheckResult, CheckStatus, VerificationReport
 from verification_engine.sandbox_runner import SandboxRunner
 from verification_engine.static_checks import (
@@ -11,6 +17,34 @@ from verification_engine.static_checks import (
     run_import_resolution_check,
     run_syntax_check,
 )
+
+
+def _unsafe_target_files(target_files: list[str] | None) -> list[str]:
+    """Returns target paths that are not safe to pass to the sandbox shell (fail closed).
+
+    Uses the same component allowlist and harness-control denylist as the patch boundary,
+    because target paths are interpolated into the sandbox shell command.
+    """
+    unsafe: list[str] = []
+    for t in target_files or []:
+        if not isinstance(t, str) or not t.strip():
+            unsafe.append(repr(t))
+            continue
+        parts = PurePosixPath(t).parts
+        if t.startswith("/") or not parts or any(
+            part == ".." or not SAFE_PATH_COMPONENT.match(part) for part in parts
+        ):
+            unsafe.append(t)
+            continue
+        base = parts[-1].lower()
+        if base in HARNESS_CONTROL_FILES or base.endswith(HARNESS_CONTROL_SUFFIXES):
+            unsafe.append(t)
+    return unsafe
+
+
+def _sandbox_path(rel: str) -> str:
+    """Maps a validated relative path to a shell-quoted path inside the sandbox copy."""
+    return shlex.quote(f"/tmp/work/{PurePosixPath(rel).as_posix()}")
 
 
 class VerificationPipeline:
@@ -30,6 +64,21 @@ class VerificationPipeline:
         total_start = time.perf_counter()
         checks: dict[str, CheckResult] = {}
         wt = Path(worktree_path).resolve()
+
+        # Phase 0: Refuse unsafe target paths before anything reaches a shell (fail closed)
+        unsafe = _unsafe_target_files(target_files)
+        if unsafe:
+            checks[CheckName.AST_STRUCTURE.value] = CheckResult(
+                name=CheckName.AST_STRUCTURE.value,
+                status=CheckStatus.FAILED,
+                exit_code=126,
+                stderr=f"Unsafe target file path(s) rejected: {unsafe}",
+                diagnostic=(
+                    "Verification refused: target file paths contain characters outside "
+                    f"[A-Za-z0-9_.-] or traversal components: {unsafe}"
+                ),
+            )
+            return self._build_report(task_id, checks, total_start)
 
         # Phase 1: Local Static & AST Checks
         # 1. Syntax Validation
@@ -53,7 +102,7 @@ class VerificationPipeline:
         # Format scoped target arguments if target_files provided
         target_args = ""
         if target_files:
-            target_args = " ".join(f"/tmp/work/{Path(t).as_posix()}" for t in target_files)
+            target_args = " ".join(_sandbox_path(t) for t in target_files)
 
         # Phase 2: Secure Sandbox Static Analysis & Security Scans
         # 4. Ruff
@@ -74,7 +123,7 @@ class VerificationPipeline:
 
         # 6. Bandit SAST Security Scan
         non_test_targets = [
-            f"/tmp/work/{Path(t).as_posix()}" for t in (target_files or [])
+            _sandbox_path(t) for t in (target_files or [])
             if not Path(t).name.startswith("test_") and not Path(t).name.endswith("_test.py")
         ]
         if target_files and not non_test_targets:
@@ -100,7 +149,7 @@ class VerificationPipeline:
         # Phase 3: Sandboxed Execution & Testing
         # 7. Pytest
         test_targets = [
-            f"/tmp/work/{Path(t).as_posix()}" for t in (target_files or [])
+            _sandbox_path(t) for t in (target_files or [])
             if Path(t).name.startswith("test_") or Path(t).name.endswith("_test.py")
         ]
         pytest_target = " ".join(test_targets) if test_targets else "/tmp/work"
