@@ -252,8 +252,10 @@ Optional variables:
    * Any non-`OK` adapter status sets `error`, and the new `route_after_code_builder` edge sends the task to `consolidator` (`NOT_REACHED`) without verifying.
    * OpenCode's own output is kept only as `opencode_result.agent_claims` (telemetry).
 
+**Live smoke test (2026-12-26):** the path works end to end with the real binary and local Ollama, but `qwen2.5-coder-3b-32k` emitted tool calls as plain text, so the result was `NO_CHANGES`. See OPENCODE_ADAPTER_PLAN.md §9.
+
 **Not yet done:**
-* the live smoke test against local Ollama (needs a ≤32K model tag);
+* a live run with a local model that makes structured tool calls reliably;
 * repair-agent wiring (`node_repair_agent` still uses the LLM path);
 * whether the real `opencode` binary needs more read-only paths than `/usr` and `/etc/{passwd,group,nsswitch.conf,localtime}` inside the sandbox. The preflight `debug config` step will show this on the first live run.
 

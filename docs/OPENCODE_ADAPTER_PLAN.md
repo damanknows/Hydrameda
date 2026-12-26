@@ -263,3 +263,18 @@ Deviations from the sections above, made during implementation:
 
 Verified behaviour (mutation check): replacing `--unshare-all` with `--unshare-all --share-net` makes the preflight see 8 host interfaces and refuse with `SANDBOX_UNAVAILABLE`, before the model receives any request.
 
+### Live smoke test (2026-12-26, approved, local Ollama only)
+
+`scripts/opencode_live_smoke.py`, real `/usr/bin/opencode` v2.5.1, model `qwen2.5-coder-3b-32k` (created from `qwen2.5-coder:3b` with `PARAMETER num_ctx 32768`), one run:
+
+| Check | Result |
+|---|---|
+| Context policy | 32K tag **accepted**; the 64K tag is **refused** (`num_ctx 64000 > 32768`) when checked against the real Ollama |
+| Preflight with the real binary | **passed**: no extra read-only paths needed beyond `/usr` and `/etc/{passwd,group,nsswitch.conf,localtime}` |
+| Model traffic | 3 requests through the forwarder (`GET /v1/models`, 2× `POST /v1/chat/completions`), all 200; 3,755 input / 129 output tokens; cost 0 |
+| OpenCode exit | 0 after 87 s |
+| Adapter verdict | **`NO_CHANGES`** (correct): no files were written, and the task repo was untouched |
+| Root cause | The 3B model emitted its `write` tool calls as **plain text in a ```json fence**, not as structured tool calls. Ollama therefore did not parse them, and OpenCode never ran the tool. Its proposed test also lacked `from module import add`. This is a model tool-calling limitation, not an adapter defect |
+
+Conclusion: the integration path works end to end with the real binary and a local model, and the adapter does not mistake "exit 0 + confident text" for success. `qwen2.5-coder:3b` is **not** a usable OpenCode coding model. A local model with reliable structured tool calling is needed, and a further live run needs operator approval.
+
