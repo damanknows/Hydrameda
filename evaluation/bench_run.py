@@ -300,9 +300,14 @@ def run(args: argparse.Namespace) -> int:
     key = _provider_key(manifest["model"]) if not args.test_hooks else ("", None)
     if not args.test_hooks and not key[1]:
         raise SystemExit(f"{key[0]} is not set")
-    if not args.test_hooks and not (out / "probe.json").exists():
+    probe_file = out / "probe.json"
+    prior_ok = probe_file.exists() and json.loads(probe_file.read_text(encoding="utf-8")).get("ok") is True
+    if not args.test_hooks and not prior_ok:  # a failed probe is retried on --resume, never trusted
         pr = probe(out, manifest["model"], ledger, key, manifest["settings"])
-        (out / "probe.json").write_text(json.dumps(pr, indent=2), encoding="utf-8")
+        if probe_file.exists():  # keep every earlier probe record
+            n = len(list(out.glob("probe.failed-*.json"))) + 1
+            probe_file.rename(out / f"probe.failed-{n}.json")
+        probe_file.write_text(json.dumps(pr, indent=2), encoding="utf-8")
         print("probe:", json.dumps({k: v for k, v in pr.items() if k != "headers"}), flush=True)
         if not pr["ok"]:
             print("probe failed: stopping before any task call", flush=True)

@@ -206,3 +206,17 @@ Saved code from the historical runs, scored offline against the official tests. 
 Outputs: `manifest.json` (written before the first call), `results.jsonl`, `summary.json`, `ledger.json`.
 Each unit also holds `units/<mode>/<task>-a<n>/{task.json,calls.jsonl,result.json,driver.log}`, where
 `calls.jsonl` has every prompt, response, token count and cost.
+
+## 12. Pilot attempt 2 (2026-12-26): stopped at the probe, $0 spent
+
+* **Frozen version:** `bbfaf9d`, clean tree. Run directory: `~/hydrameda-bench/pilot-2026-12-26/`.
+  The manifest, probe and ledger are copied to `benchmarks/pilot/2026-12-26/`.
+* **Fixed list:** HumanEval/19, 25, 28, 40, 52, 76, 96, 103, 110, 133 (seed `20261226`).
+* **Probe:** one 16-token call to `cerebras/gpt-oss-120b` returned HTTP 402, *"Payment required to access this
+  resource. Visit your billing tab."* (`error_kind=billing`). The ledger records `spent_usd: 0.0`, 1 call, 0 refused.
+  No task call was made.
+* **Runner fix found while stopping:** a failed probe would have been skipped on `--resume`. Fixed in the next
+  commit, which becomes the frozen pilot version: a failed probe is re-run and the old record kept as
+  `probe.failed-N.json`. No Hydrameda prompt or logic changed.
+* Because `--resume` refuses when HEAD differs from the manifest, the next pilot starts in a **new** run directory.
+

@@ -384,3 +384,24 @@ def test_probe_gates_the_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, he
     assert res["ok"] is ok and res.get("error_kind") == kind
     snap = led.snapshot()
     assert snap["calls"] == 1 and snap["spent_usd"] <= 0.0001  # counted in the same cap
+
+
+def test_failed_probe_is_retried_on_resume(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+
+    def fake_probe(out: Path, *a: Any) -> dict[str, Any]:
+        calls.append("probe")
+        return {"ok": len(calls) > 1, "error_kind": None if len(calls) > 1 else "billing"}
+    monkeypatch.setattr(bench_run, "probe", fake_probe)
+    monkeypatch.setenv("CEREBRAS_API_KEY", "x")
+    base = ["--out", str(tmp_path / "run"), "--model", "cerebras/gpt-oss-120b", "--sample", "1", "--allow-dirty",
+            "--mode", "baseline", "--plus-dataset", ""]
+    assert bench_run.main([*base, "--cap-usd", "0.01"]) == 4
+    def no_task(unit: Path) -> None:  # stop before any task (and any real model call)
+        raise RuntimeError("task loop reached")
+    monkeypatch.setattr(bench_run, "prepare_unit", no_task)
+    with pytest.raises(RuntimeError, match="task loop reached"):
+        bench_run.main([*base, "--resume"])  # probe runs again because the first failed
+    assert calls == ["probe", "probe"]
+    assert (tmp_path / "run" / "probe.failed-1.json").exists()
+    assert json.loads((tmp_path / "run" / "probe.json").read_text())["ok"] is True
