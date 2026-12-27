@@ -19,6 +19,8 @@ def _make_worktree(tmp_path: Path) -> Path:
     wt = tmp_path / "ephemeral_wt"
     wt.mkdir(parents=True, exist_ok=True)
     (wt / "module.py").write_text("def ok() -> int:\n    return 1\n", encoding="utf-8")
+    (wt / "test_module.py").write_text("from module import ok\n\n\ndef test_ok() -> None:\n    assert ok() == 1\n",
+                                       encoding="utf-8")
     return wt
 
 

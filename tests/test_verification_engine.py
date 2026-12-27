@@ -1,3 +1,4 @@
+import re
 import sys
 from pathlib import Path
 
@@ -178,7 +179,12 @@ def test_verification_pipeline_with_mock_runner(tmp_path):
     runner = SandboxRunner()
 
     def mock_sandbox(wt, cmd, name):
-        # All tools succeed
+        # All tools succeed. Pytest results are only accepted with the guard summary that the real
+        # sandbox prints (nonce taken from the command, one test passed).
+        if name == CheckName.PYTEST.value:
+            nonce = re.search(r"\)\)\" ([0-9a-f]{32}) ", cmd).group(1)
+            counts = '{"passed": 1, "failed": 0, "errors": 0, "skipped": 0, "xfailed": 0, "xpassed": 0}'
+            return 0, f"1 passed\nHM-PYTEST-RESULT {nonce} {counts} 0\n", ""
         return 0, f"{name} passed successfully", ""
 
     runner.set_mock_executor(mock_sandbox)
@@ -187,11 +193,12 @@ def test_verification_pipeline_with_mock_runner(tmp_path):
     report = pipeline.run_all_checks(tmp_path, task_id="test-full-pipeline")
     assert report.is_passed() is True
     assert report.overall_status == "passed"
-    assert len(report.checks) == 8
+    assert len(report.checks) == 9
     for chk in [
         CheckName.SYNTAX.value,
         CheckName.AST_STRUCTURE.value,
         CheckName.IMPORT_RESOLUTION.value,
+        CheckName.TEST_INTEGRITY.value,
         CheckName.RUFF.value,
         CheckName.MYPY.value,
         CheckName.BANDIT.value,

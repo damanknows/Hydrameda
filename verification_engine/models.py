@@ -23,6 +23,7 @@ class CheckName(str, Enum):
     BANDIT = "bandit"
     PYTEST = "pytest"
     DEPENDENCY_SECURITY = "dependency_security"
+    TEST_INTEGRITY = "test_integrity"
 
 
 class InfraErrorCategory(str, Enum):

@@ -121,7 +121,7 @@ def test_pipeline_passes_safe_targets_to_sandbox(tmp_path: Path) -> None:
         "from module import f\n\ndef test_f() -> None:\n    assert f() == 1\n", encoding="utf-8")
     pipeline, seen = _pipeline_with_recorder()
     pipeline.run_all_checks(tmp_path, task_id="task-safe", target_files=["module.py", "test_module.py"])
-    pytest_cmds = [c for c in seen if c.startswith("pytest")]
+    pytest_cmds = [c for c in seen if "cache_dir=/tmp/pytest_cache" in c]
     assert pytest_cmds and "/tmp/work/test_module.py" in pytest_cmds[0]
 
 
