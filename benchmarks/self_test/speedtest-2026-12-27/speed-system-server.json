@@ -1,0 +1,116 @@
+{
+ "base": "http://127.0.0.1:11434",
+ "model": {
+  "tag": "qwen2.5-coder:3b",
+  "digest": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+  "size_bytes": 1929912626,
+  "details": {
+   "parent_model": "",
+   "format": "gguf",
+   "family": "qwen2",
+   "families": [
+    "qwen2"
+   ],
+   "parameter_size": "3.1B",
+   "quantization_level": "Q4_K_M"
+  },
+  "parameters": null,
+  "ollama_version": "0.40.22",
+  "base": "http://127.0.0.1:11434"
+ },
+ "hardware": {
+  "mem_total_kib": 24225824,
+  "mem_available_kib": 15269308,
+  "swap_used_kib": 1440,
+  "cpu_temp_c": 64.0,
+  "cpu_crit_c": 100.0,
+  "ac_power": true,
+  "disk_free_gib": 643.0,
+  "loadavg": [
+   11.78466796875,
+   11.3544921875,
+   7.40869140625
+  ],
+  "logical_cpus": 12
+ },
+ "results": [
+  {
+   "threads": 8,
+   "parallel": 1,
+   "requests": 10,
+   "wall_s": 145.1,
+   "output_tokens": 1382,
+   "prompt_tokens": 1697,
+   "output_tokens_per_s": 9.52,
+   "mean_request_s": 14.5,
+   "swap_growth_kib": 0,
+   "min_avail_kib": 14965988,
+   "max_temp_c": 97.0
+  },
+  {
+   "threads": 8,
+   "parallel": 2,
+   "requests": 10,
+   "wall_s": 129.7,
+   "output_tokens": 1351,
+   "prompt_tokens": 1697,
+   "output_tokens_per_s": 10.41,
+   "mean_request_s": 24.8,
+   "swap_growth_kib": 0,
+   "min_avail_kib": 15162188,
+   "max_temp_c": 97.0
+  },
+  {
+   "threads": 8,
+   "parallel": 4,
+   "requests": 10,
+   "wall_s": 132.7,
+   "output_tokens": 1388,
+   "prompt_tokens": 1697,
+   "output_tokens_per_s": 10.46,
+   "mean_request_s": 44.4,
+   "swap_growth_kib": 0,
+   "min_avail_kib": 15260720,
+   "max_temp_c": 100.0
+  },
+  {
+   "threads": 12,
+   "parallel": 1,
+   "requests": 10,
+   "wall_s": 160.4,
+   "output_tokens": 1456,
+   "prompt_tokens": 1697,
+   "output_tokens_per_s": 9.08,
+   "mean_request_s": 16.0,
+   "swap_growth_kib": 0,
+   "min_avail_kib": 15060596,
+   "max_temp_c": 98.0
+  },
+  {
+   "threads": 12,
+   "parallel": 2,
+   "requests": 10,
+   "wall_s": 144.7,
+   "output_tokens": 1401,
+   "prompt_tokens": 1697,
+   "output_tokens_per_s": 9.68,
+   "mean_request_s": 27.7,
+   "swap_growth_kib": 0,
+   "min_avail_kib": 15138244,
+   "max_temp_c": 98.0
+  },
+  {
+   "threads": 12,
+   "parallel": 4,
+   "requests": 10,
+   "wall_s": 149.9,
+   "output_tokens": 1423,
+   "prompt_tokens": 1697,
+   "output_tokens_per_s": 9.49,
+   "mean_request_s": 51.0,
+   "swap_growth_kib": 0,
+   "min_avail_kib": 15085708,
+   "max_temp_c": 98.0
+  }
+ ]
+}
