@@ -148,3 +148,23 @@ Unit of analysis: one (problem, round) solution that is not a `MODEL_FAILURE`.
 * This does not measure the full Hydrameda pipeline (spec, repair, semantic checks, review). It measures
   one ingredient: self-written tests used as acceptance evidence.
 * Temperature 0.7 on a CPU: seeds make calls closer to reproducible, not bit-identical.
+
+## Amendment 1 (2026-12-27 19:35 IST, during round 1, before any rates were seen)
+
+* **Change:** round 1 is the final dataset for the first report. Rounds 2 and 3 are not part of it.
+* **Reason:** time, decided by the user. No ACCEPT, REJECT or accept-rate figure had been computed or seen
+  at that point. Only progress counts existed: 43 of 489 calls saved, 0 errors.
+* **How:** the existing round-end stop (`RUN_DIR/STOP`, `evaluation/self_test/run.py:166`). It is checked
+  only after a round is fully generated and scored, so round 1 is unaffected and round 2 does not start.
+* **Later rounds**, if run, are a separate follow-up and will be reported whatever they show.
+* **Analysis unchanged:** everything in sections 6–8 still applies, including the reporting gate (at least
+  30 wrong solutions with a verdict, from at least 20 problems). With one round the problem-cluster
+  bootstrap resamples problems that have one unit each. Below the gate, only counts are reported and the
+  result is labelled a pilot.
+* **Timeout check:** the per-request timeout is 1,800 s (`evaluation/self_test/ollama_client.py:21`). With
+  `stream: false` it caps the whole request, including any queueing. A 1,024-token reply at about
+  2.5 tokens/s per request (4 parallel, about 10 tokens/s in total) needs about 7 minutes, so the timeout is
+  long enough. 0 timeouts at the time of this amendment.
+* **Note on resume:** this amendment moves HEAD past the run's frozen commit `1c916e9`. A `--resume` of
+  run 1 (for example after a power-off) would then be refused by the commit check. In that case it must be
+  run from a checkout of `1c916e9` (code unchanged; this commit only edits this document).
