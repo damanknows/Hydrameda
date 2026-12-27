@@ -1,0 +1,7 @@
+{
+ "code_commit": "ab9b51a61c2db161f3a5281d7c64755db93c2256",
+ "limits": "humaneval_official.SandboxLimits() defaults",
+ "records": 3146,
+ "source": "benchmarks/self_test/run1-round1",
+ "what": "each kept assert alone vs the canonical solution"
+}

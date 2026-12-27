@@ -3,6 +3,10 @@
 
   report.py integrity DEST          data checks made before any rate (counts only)
   report.py breakdown DEST          descriptive counts by suite validity (not pre-registered)
+  report.py asserts-run DEST OUT [W]  exploratory: run every assert alone vs canonical (sandbox, slow)
+  report.py asserts DEST OUT        exploratory per-assert counts from OUT/asserts.jsonl.gz
+  report.py asserts-recheck DEST OUT  exploratory: failing asserts vs the HumanEval+ canonical (sandbox)
+  report.py audit DEST OUT          exploratory: 15+15 sampled canonical-rejecting suites, probed (sandbox)
   report.py export RUN_DIR DEST     pack a finished run into DEST (gen.jsonl.gz, score.jsonl.gz, ...)
   report.py metrics DEST            print all metrics as JSON (DEST = an export or a run directory)
   report.py examples DEST [N]       print N wrong accepts (primary ground truth) with their tests
@@ -19,11 +23,12 @@ from typing import Any
 CODE_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CODE_ROOT))
 
-from evaluation.humaneval_official import HUMANEVAL_SHA256, load_problems
+from evaluation.humaneval_official import HUMANEVAL_PLUS_SHA256, HUMANEVAL_SHA256, load_problems
 from evaluation.self_test import metrics, parse
 from evaluation.self_test.toy_problems import TOYS
 
 DATASET = CODE_ROOT / "benchmarks" / "official" / "humaneval" / "HumanEval.jsonl.gz"
+PLUS_DATASET = CODE_ROOT / "benchmarks" / "official" / "humanevalplus" / "HumanEvalPlus-OriginFmt.jsonl.gz"
 
 
 def _records(src: Path, name: str) -> list[dict[str, Any]]:
@@ -188,7 +193,50 @@ def breakdown(src: Path) -> dict[str, Any]:
     return out
 
 
+def _problems(man: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    probs = TOYS if man.get("toy") else load_problems(DATASET, HUMANEVAL_SHA256)
+    return {t: probs[t] for t in man["task_ids"]}
+
+
+def audit(src: Path, out: Path) -> list[dict[str, Any]]:
+    """The seeded audit sample; for each suite, its wrong asserts and the canonical outputs (probe)."""
+    from evaluation.self_test import asserts
+
+    man, gen, score = load(src)
+    probs = _problems(man)
+    units = metrics.units_from_records(gen, score, entry_points(man))
+    per = asserts.load(out)
+    rows = []
+    for tid, k in asserts.audit_sample(units):
+        wrong = [r for r in per if r["task_id"] == tid and r["suite"] == k and r["status"] != "PASS"]
+        n = sum(1 for r in per if r["task_id"] == tid and r["suite"] == k)
+        first = min(wrong, key=lambda r: r["index"]) if wrong else None
+        rows.append({"task_id": tid, "suite": k, "asserts": n, "wrong": len(wrong),
+                     "first_wrong": first and first["assert"], "status": first and first["status"],
+                     "detail": first and first["detail"],
+                     "canonical": first and asserts.probe(probs[tid], first["assert"])})
+    return rows
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) >= 3 and argv[0] in ("asserts-run", "asserts", "asserts-recheck", "audit"):
+        from evaluation.self_test import asserts
+
+        src, out = Path(argv[1]), Path(argv[2])
+        man, gen, score = load(src)
+        if argv[0] == "asserts-run":
+            asserts.run_per_assert(gen, _problems(man), out, int(argv[3]) if len(argv) > 3 else 6, source=str(src))
+            return 0
+        if argv[0] == "asserts-recheck":
+            plus = load_problems(PLUS_DATASET, HUMANEVAL_PLUS_SHA256)
+            asserts.recheck_with_plus_canonical(asserts.load(out), plus, out)
+            return 0
+        if argv[0] == "asserts":
+            units = metrics.units_from_records(gen, score, entry_points(man))
+            print(json.dumps(asserts.summarize(units, asserts.load(out)), indent=1))
+            return 0
+        print(json.dumps(audit(src, out), indent=1))
+        return 0
     if len(argv) >= 2 and argv[0] == "breakdown":
         print(json.dumps(breakdown(Path(argv[1])), indent=1))
         return 0

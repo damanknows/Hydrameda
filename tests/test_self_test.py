@@ -327,3 +327,76 @@ def test_report_integrity_counts_drops_bad_seeds_and_duplicates(tmp_path: Path) 
     bd = report.breakdown(out)
     assert all(len(key.split("|")) == 3 for key in bd["plus_A"])
     assert bd["ground_truth_disagreements"] == []
+
+
+def test_per_assert_analysis_counts_wrong_asserts_and_flags_mismatches(tmp_path: Path) -> None:
+    from evaluation.self_test import asserts, report
+
+    out = tmp_path / "run"
+    assert run.main(_args(out, "--rounds", "1"), chat=_fake_chat([]), scorer=_fake_scorer([])) == 0
+    # Toy/0 tests_a: 3 asserts, 1 marked wrong; Toy/1 tests_a: 3 asserts, 3 wrong.
+    for tid, ep, bad in (("Toy/0", "count_vowels", 1), ("Toy/1", "clamp", 3)):
+        p = store.gen_path(out, 1, tid, "tests_a")
+        rec = store.read(p)
+        assert rec
+        rec["reply"] = "```python\n" + "".join(
+            f"assert {ep}('{'BAD' if i < bad else 'ok'}{i}') == {i}\n" for i in range(3)) + "```"
+        store.write_atomic(p, rec)
+    # Suite-level canonical result for Toy/0 says PASS, which its wrong assert contradicts.
+    store.write_atomic(store.score_path(out, 1, "Toy/0", "a_canon"),
+                       {"round": 1, "task_id": "Toy/0", "job": "a_canon", "status": "PASS"})
+    man, gen, score = report.load(out)
+
+    def scorer(code: str, suite: dict[str, Any], *a: Any, **k: Any) -> Any:
+        assert code == canonical_code(TOYS[next(t for t in TOYS if TOYS[t]["entry_point"] == suite["entry_point"])])
+        return SimpleNamespace(status="FAIL" if "BAD" in suite["test"] else "PASS", detail="x")
+
+    dest = tmp_path / "asserts"
+    recs = asserts.run_per_assert(gen, {t: TOYS[t] for t in TOYS}, dest, workers=2, scorer=scorer)
+    assert len(recs) == len(asserts.load(dest)) == sum(len(s["asserts"]) for s in asserts.suites(gen, report.entry_points(man)))
+    # Resume keeps finished records: a scorer that would fail every call is never asked.
+    asserts.run_per_assert(gen, {t: TOYS[t] for t in TOYS}, dest, workers=2,
+                           scorer=lambda *a, **k: pytest.fail("rescored a saved assert"))
+    s = asserts.summarize(metrics.units_from_records(gen, score, report.entry_points(man)), asserts.load(dest))
+    assert s["A"]["asserts_wrong"] == 4
+    assert s["A"]["wrong_asserts_per_suite"]["1"] == 1 and s["A"]["wrong_asserts_per_suite"]["3+"] == 1
+    assert s["A"]["valid_without_their_single_wrong_assert"] == 1
+    assert s["A"]["suite_vs_per_assert_mismatches"] == ["Toy/0 (suite PASS, wrong asserts 1)"]
+    assert s["A"]["suites_without_suite_level_score"] == 1
+    # Recheck: only the 4 failing asserts go to the second reference; here it passes the 'BAD0' ones.
+    seen: list[str] = []
+
+    def plus_scorer(code: str, suite: dict[str, Any], *a: Any, **k: Any) -> Any:
+        seen.append(suite["test"])
+        return SimpleNamespace(status="PASS" if "BAD0" in suite["test"] else "FAIL", detail="")
+
+    rc = asserts.recheck_with_plus_canonical(asserts.load(dest), {t: TOYS[t] for t in TOYS}, dest, 2, plus_scorer)
+    assert len(seen) == len(rc) == 4 and sum(r["plus_canonical_status"] == "PASS" for r in rc) == 2
+    # Charts build from the same saved data and carry the per-suite numbers.
+    from evaluation.self_test import charts
+
+    data = charts.build(out, dest, tmp_path / "img")
+    assert data["wrong_asserts_per_suite"]["A"] == [s["A"]["wrong_asserts_per_suite"][b] for b in ("0", "1", "2", "3+")]
+    assert (tmp_path / "img" / "verdicts.svg").read_text().startswith("<svg")
+
+
+def test_audit_sample_is_seeded_and_probe_only_takes_whitelisted_asserts() -> None:
+    from evaluation.self_test import asserts
+
+    units = [{"task_id": f"HumanEval/{i}", "A_canon": "FAIL" if i % 2 else "PASS", "B_canon": "FAIL"}
+             for i in range(60)]
+    first = asserts.audit_sample(units, 15)
+    assert first == asserts.audit_sample(units, 15) and len(first) == 30
+    assert all(int(t.split("/")[1]) % 2 for t, k in first if k == "A")
+    with pytest.raises(ValueError):
+        asserts.probe_source("assert f(__import__('os')) == 1", "f")
+    src = asserts.probe_source("assert f(2) == 3", "f")
+    assert "repr(f(2))" in src and "AUDIT" in src
+
+
+@needs_sandbox
+def test_probe_reports_canonical_output_from_the_sandbox() -> None:
+    from evaluation.self_test import asserts
+
+    detail = asserts.probe(TOYS["Toy/0"], "assert count_vowels('Python3.8') == 2")
+    assert "(\"count_vowels('Python3.8')\", '1')" in detail
