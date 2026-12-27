@@ -292,3 +292,25 @@ def test_env_example_ships_no_key() -> None:
     example = Path(__file__).resolve().parent.parent / ".env.example"
     line = next(ln for ln in example.read_text().splitlines() if ln.startswith("LITELLM_MASTER_KEY="))
     assert line == "LITELLM_MASTER_KEY="
+
+
+def test_inline_sandbox_scripts_compile() -> None:
+    """The guard and stripper scripts are shipped as base64 text; they must at least be valid Python."""
+    compile(pl._PYTEST_GUARD, "<pytest-guard>", "exec")
+    compile(pl._STRIP_MYPY_SUPPRESSIONS, "<mypy-strip>", "exec")
+
+
+def test_pytest_guard_end_to_end_without_docker(tmp_path: Path) -> None:
+    """Runs the real guard script with the host's pytest on a passing and a skipping suite."""
+    import subprocess
+    import sys
+    (tmp_path / "test_ok.py").write_text("def test_ok() -> None:\n    assert 1 + 1 == 2\n")
+    (tmp_path / "test_skip.py").write_text("import pytest\n\n\n@pytest.mark.skip\ndef test_s() -> None:\n"
+                                           "    assert False\n")
+    for name, expect in (("test_ok.py", CheckStatus.PASSED), ("test_skip.py", CheckStatus.FAILED)):
+        p = subprocess.run([sys.executable, "-c", pl._PYTEST_GUARD, NONCE, "-q", "-p", "no:cacheprovider",
+                            str(tmp_path / name)], capture_output=True, text=True, cwd=tmp_path, check=False)
+        res = CheckResult(name=CheckName.PYTEST.value,
+                          status=CheckStatus.PASSED if p.returncode == 0 else CheckStatus.FAILED,
+                          exit_code=p.returncode, stdout=p.stdout)
+        assert pl.evaluate_pytest_guard(res, NONCE).status == expect, (name, p.stdout[-400:])

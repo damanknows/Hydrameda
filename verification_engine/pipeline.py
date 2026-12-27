@@ -78,9 +78,7 @@ class _Guard:
         elif report.skipped:
             self.c["skipped"] += 1
     def pytest_sessionfinish(self, session, exitstatus):
-        sys.stdout.write("
-HM-PYTEST-RESULT %s %s %d
-" % (nonce, json.dumps(self.c), int(exitstatus)))
+        sys.stdout.write("\nHM-PYTEST-RESULT %s %s %d\n" % (nonce, json.dumps(self.c), int(exitstatus)))
         sys.stdout.flush()
 sys.exit(int(pytest.main(args, plugins=[_Guard()])))
 """
