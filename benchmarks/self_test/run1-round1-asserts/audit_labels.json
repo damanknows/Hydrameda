@@ -1,5 +1,5 @@
 {
- "_note": "Manual labels (one reviewer, by reading the problem text, the expected value and the canonical output from the sandbox probe). Sample: report.py audit, seed 20261228, 15 A + 15 B suites that reject the canonical solution. Only each suite's first wrong assert is labelled. 'reference solution wrong' was added because the original HumanEval canonical for /124 rejects every 31st day (and/or precedence); the HumanEval+ canonical accepts these asserts.",
+ "_note": "Labels from ONE AI ANNOTATOR (the coding assistant that ran the analysis), NOT YET CHECKED BY A PERSON; made by reading the problem text, the expected value and the canonical output from the sandbox probe). Sample: report.py audit, seed 20261228, 15 A + 15 B suites that reject the canonical solution. Only each suite's first wrong assert is labelled. 'reference solution wrong' was added because the original HumanEval canonical for /124 rejects every 31st day (and/or precedence); the HumanEval+ canonical accepts these asserts.",
  "labels": {
   "HumanEval/17|A": ["wrong expected value", "11 durations expected for 10 notes"],
   "HumanEval/24|A": ["invalid input", "n=1 has no divisor smaller than n; canonical raises ZeroDivisionError, HumanEval+ canonical returns 1"],

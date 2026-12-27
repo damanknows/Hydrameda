@@ -19,8 +19,11 @@ those tests pass code that is actually wrong.
     scored suites fail the official reference solution and 1 more times it out. In tests B, 110 of 163
     fail and 1 times out.
   * As a result, the tests rejected **89 of 127 correct solutions (A)** and **84 of 128 (B)**.
-  * Most wrong code was rejected by broken suites, not caught by good ones. Only 8 (A) and 6 (B) of the
-    35 wrong solutions were rejected by a suite that passes the reference solution.
+  * Only 8 (A) and 6 (B) of the 35 wrong solutions were rejected by a suite that passes the reference
+    solution. The other rejections (22 in A, 26 in B) came from suites that also fail the reference. But
+    most of those wrong solutions also failed at least one *correct* assert in the same suite: 16 of 22
+    (A) and 19 of 26 (B), in a later exploratory analysis (SELF_TEST_REPORT.md). So the broken suites
+    often did detect the bug as well.
 * Showing the model its own solution (B) changed little. B accepted 3 wrong solutions against A's 5, but
   the paired interval includes no difference.
 * **As a gate, this model's self-tests mostly block everything.** When they do pass something, about 1 in
@@ -156,7 +159,9 @@ intervals. They show why the wrong-accept rate is low.
 
 * 22 of the 30 wrong solutions rejected by A, and 26 of the 32 rejected by B, were rejected by suites that
   would also reject the correct reference solution.
-* Only a suite that passes the reference can be said to have caught a bug.
+* That does not mean those suites missed the bug. Running each assert alone (exploratory, see
+  SELF_TEST_REPORT.md) shows that 16 of the 22 (A) and 19 of the 26 (B) also fail at least one assert that
+  the reference passes. Only 6 (A) and 7 (B) were rejected solely by wrong asserts.
 * Among wrong solutions whose suite passes the reference, A accepted 4 and rejected 8, and B accepted 3 and
   rejected 6.
 * These are small counts, below the reporting gate, so they are counts only.
@@ -199,8 +204,9 @@ inspection, and /25 and /74, already counted above under B.
   individual verdicts. Rounds 2 and 3, if run later, will be reported separately whatever they show
   (Amendment 1).
 * **One small model.** This is qwen2.5-coder 3B, Q4_K_M, with a 4,096-token context. Its tests are mostly
-  wrong (110 suites in A and 110 in B fail the reference), so the low wrong-accept rate largely reflects suites that
-  reject everything. A stronger model would write more valid tests, and its wrong-accept rate could be
+  wrong (110 suites in A and 110 in B fail the reference), so many rejections come from suites that would also reject
+  correct code. Many of those suites also contain correct asserts that the wrong code fails
+  (SELF_TEST_REPORT.md, section 3.3). A stronger model would write more valid tests, and its wrong-accept rate could be
   higher or lower.
 * **The model may have seen HumanEval in training.** That could inflate both the solution pass rate and the
   quality of its tests.
@@ -223,7 +229,9 @@ inspection, and /25 and /74, already counted above under B.
 * A follow-up per-assert analysis and audit are in [SELF_TEST_REPORT.md](SELF_TEST_REPORT.md). It found
   that on some inputs the original HumanEval reference solution disagrees with the HumanEval+ one: /124
   is a reference bug, and most of the others are out-of-spec inputs. Judged by the HumanEval+ reference,
-  6 suites (3 in A, 3 in B) would pass instead of fail. The pre-registered results above use the original
+  5 suites (2 in A, 3 in B) would pass instead of fail. An earlier version of this note said 6 (3 and 3).
+  That count was based only on the failing asserts; /22 A still fails because two of its asserts that pass
+  the original reference fail the HumanEval+ one. The pre-registered results above use the original
   reference, as the protocol specifies, and are unchanged.
 
 ## Reproducing

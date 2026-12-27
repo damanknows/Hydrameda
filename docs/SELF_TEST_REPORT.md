@@ -24,10 +24,16 @@ False acceptance was comparatively low:
 * Tests A passed 5 of 35 wrong solutions, 14.3% (3.2–27.0).
 * Tests B passed 3 of 35, 8.6% (0.0–19.2).
 
-But most rejections of wrong code came from suites that also reject the reference solution. An
-exploratory per-assert analysis found that about 24% of all asserts are wrong (372 of 1,570 in A, 374 of
-1,576 in B). Only 51 (A) and 52 (B) suites are free of wrong asserts. The data shows no difference between
-A and B. The study is one round, of one small model, on a public benchmark.
+Exploratory analyses, done after the data was seen, add detail:
+* About 24% of all asserts are wrong (372 of 1,570 in A, 374 of 1,576 in B). Only 51 (A) and 52 (B) suites
+  are free of wrong asserts.
+* Most wrong solutions rejected by broken suites also fail at least one correct assert in the same suite:
+  16 of 22 (A) and 19 of 26 (B).
+* Removing the wrong asserts, which needs the official answer and so is not a usable method, cuts the
+  rejection of correct code to 3 in each set, but raises wrong accepts to 11 (A) and 10 (B) of 35.
+
+The data shows no difference between A and B. The study is one round, of one small model, on a public
+benchmark.
 
 ## 1. Question
 
@@ -154,7 +160,13 @@ all its asserts do.
 
 **Audit of 30 rejecting suites.** 15 A and 15 B suites that reject the reference solution were drawn with
 seed 20261228. For each, the first wrong assert was compared with the reference output, which was
-produced in the sandbox. Labels are one reviewer's reading of the problem text.
+produced in the sandbox. **The labels come from one AI annotator (the coding assistant that ran this
+analysis) and have not yet been checked by a person.** A blank sheet for independent human labelling is in
+`benchmarks/self_test/run1-round1-asserts/labelling_sheet.csv`, with its guide in
+[SELF_TEST_LABELLING_GUIDE.md](SELF_TEST_LABELLING_GUIDE.md).
+
+**28 of the 30 cases are errors in the model's tests. The other 2 are errors in the reference solution:**
+the /124 asserts in A and B, which are correct per the problem text.
 
 | Cause | A | B | Example |
 |---|---|---|---|
@@ -174,9 +186,94 @@ disagree.**
 * Re-running the 746 wrong asserts against the HumanEval+ reference passes 18 of them, in 16 suites.
 * Apart from the /124 bug, these are mostly inputs outside the spec, such as `largest_divisor(1)`,
   `change_base(0, 2)`, and booleans passed to `filter_integers`.
-* Judged by the HumanEval+ reference, 6 suites would pass instead of fail: /22 A, /97 A and B, /132 A and
-  B, and /76 B.
+* Judged by the HumanEval+ reference, applied to *all* asserts (section 3.3), **5 suites** would pass
+  instead of fail: /97 A and B, /132 A and B, and /76 B. An earlier version said 6, including /22 A, but
+  that count looked only at failing asserts. /22 A contradicts itself on whether booleans count as
+  integers, so it fails under either reference.
 * The pre-registered analysis uses the original reference, as specified, and is unchanged.
+
+### 3.3 Further exploratory analyses (added after section 3.2; not pre-registered)
+
+All of these use HumanEval+ as ground truth unless stated, and are counts only. Each saved assert was also
+run on its own against **the model's own solution**, in the same sandbox:
+* A: 1,145 pass and 425 fail.
+* B: 1,152 pass and 424 fail.
+
+As a check, recombining those per-assert results reproduces every suite-level verdict, with 0
+mismatches.
+
+**Filtered suites: an oracle, not a method.** Each suite was reduced to the asserts that pass the
+reference solution, and every solution was scored again. **This uses the official answer to decide which
+asserts to keep, so it shows what the model's tests could do at best. It is not a method anyone could use
+without that answer.**
+
+| Filtered suites | wrong: ACCEPT | wrong: REJECT | wrong: no asserts left | correct: ACCEPT | correct: REJECT | correct: no asserts left |
+|---|---|---|---|---|---|---|
+| Tests A | 11 | 24 | 0 | 123 | 3 | 1 |
+| Tests B | 10 | 25 | 0 | 124 | 3 | 1 |
+| *Unfiltered, for comparison: A* | *5* | *30* | | *38* | *89* | *1 (NO_VERDICT)* |
+| *Unfiltered, for comparison: B* | *3* | *32* | | *44* | *84* | |
+
+* Filtering removes almost all rejection of correct code, but about doubles the acceptance of wrong code.
+* The 3 correct solutions still rejected in each set are:
+  * HumanEval/95, which has a real crash that HumanEval+ misses;
+  * HumanEval/44, which raises on base 10, outside the problem's "base numbers are less than 10";
+  * HumanEval/140, which differs from the reference on trailing double spaces, an input the official
+    tests don't cover.
+
+**Wrong solutions rejected by suites that fail the reference:**
+
+| | rejected by a suite that fails the reference | also fail at least one correct assert | fail only wrong asserts |
+|---|---|---|---|
+| Tests A | 22 | **16** | 6 |
+| Tests B | 26 | **19** | 7 |
+
+**Pass-fraction thresholds.** A suite accepts when at least the given share of its asserts (all of them,
+unfiltered) pass on the solution. 100% is the pre-registered rule. **No threshold is picked as best**:
+any choice would be made on this same data.
+
+| Threshold | A: wrong accepted (of 35) | A: correct rejected (of 127) | B: wrong accepted (of 35) | B: correct rejected (of 128) |
+|---|---|---|---|---|
+| ≥ 50% | 27 | 17 | 24 | 15 |
+| ≥ 70% | 20 | 38 | 18 | 36 |
+| ≥ 80% | 16 | 52 | 12 | 50 |
+| ≥ 90% | 10 | 69 | 4 | 63 |
+| 100% | 5 | 89 | 3 | 84 |
+
+**Sensitivity.** The main result is compared with three variations, each with 95% intervals where the
+measure is a pre-registered rate:
+* /95 counted as wrong: it crashes on the original HumanEval;
+* /25 excluded: its only failure is a HumanEval+ timeout;
+* assert validity judged by the HumanEval+ reference, with all asserts re-run.
+
+| Variation | wrong solutions | wrong accept A | wrong accept B | false reject A | false reject B | valid suites A / B | wrong accepts A: missed bug / tests wrong | filtered: wrong accepted A / B | filtered: correct rejected A / B |
+|---|---|---|---|---|---|---|---|---|---|
+| main | 35 | 5/35, 14.3% (3.2–27.0) | 3/35, 8.6% (0.0–19.2) | 89/127, 70.1% (62.0–77.9) | 84/128, 65.6% (57.1–73.7) | 51 / 52 | 4 / 1 | 11 / 10 | 3 / 3 |
+| /95 counted as wrong | 36 | 5/36, 13.9% (3.1–26.5) | 3/36, 8.3% (0.0–18.8) | 88/126, 69.8% (61.8–77.7) | 83/127, 65.4% (56.8–73.6) | 51 / 52 | 4 / 1 | 11 / 10 | 2 / 2 |
+| /25 excluded | 34 | 4/34, 11.8% (2.8–24.2) | 2/34, 5.9% (0.0–15.2) | 89/127, 70.1% (62.2–77.8) | 84/128, 65.6% (57.5–73.9) | 50 / 51 | 3 / 1 | 10 / 9 | 3 / 3 |
+| validity by the HumanEval+ reference | 35 | unchanged | unchanged | unchanged | unchanged | 53 / 55 | 4 / 1 | 9 / 9 | 3 / 3 |
+
+None of the variations changes the picture: high rejection of correct code, and low but uncertain
+acceptance of wrong code. Assert validity doesn't enter the pre-registered rates, which is why the last
+row leaves them unchanged.
+
+**A correct solution accepted by a broken B suite (HumanEval/4).**
+* The B suite's assert `mean_absolute_deviation([]) == 0.0` fails the reference, which raises
+  `ZeroDivisionError` on an empty list. So does the HumanEval+ reference.
+* The model's own solution starts with `if not numbers: return 0.0`, so its test and its solution make the
+  same defensive choice for an input the problem doesn't define.
+* Neither official suite tests an empty list, so the solution counts as correct, and the suite accepts it
+  even though one of its asserts disagrees with the reference.
+
+**How wrong asserts cluster.**
+* **By problem:** 746 wrong asserts over 163 problems, counting A and B together.
+  * 34 problems have none, 34 have 1–2, 38 have 3–5, 37 have 6–10, and 20 have 11 or more.
+  * The 10% of problems with the most wrong asserts hold 30% of them, the top quarter holds 59%, and the
+    top half holds 88%.
+* **A and B break on the same problems.** Of the 162 problems where both suites have a verdict:
+  * 93 have both suites broken, 34 have both valid, 18 have only A broken and 17 only B broken.
+  * When A is broken, B is broken on 93 of 111 problems. When A is valid, B is broken on 17 of 51.
+  * So the problem matters more than whether the model saw its solution.
 
 ## 4. Discussion
 
@@ -187,10 +284,17 @@ fine-grained check:
 * With up to 10 asserts per suite, most suites contain at least one wrong assert.
 * So two thirds of correct solutions are rejected.
 
-The low wrong-accept rate follows largely from this. Wrong code is usually rejected too, and usually by
-suites that would reject anything. Among the 51–52 suites that pass the reference, wrong solutions were
-accepted 4 of 12 times (A) and 3 of 9 times (B). These counts are too small to estimate a rate, but they
-are not reassuring.
+Part of the low wrong-accept rate follows from this: many rejections of wrong code come from suites that
+would also reject correct code. But a broken suite isn't blind:
+* most wrong solutions it rejected (16 of 22 in A, 19 of 26 in B) also fail one of its correct asserts;
+* among the 51–52 suites that pass the reference, wrong solutions were accepted 4 of 12 times (A) and 3 of
+  9 times (B).
+
+These counts are too small to estimate a rate.
+
+The filtered-suite and threshold analyses (section 3.3) show the trade-off directly. Every way of
+loosening the rule lowers the rejection of correct code and raises the acceptance of wrong code. Neither
+analysis was set before the data was seen, and filtering needs the official answer.
 
 Wrong accepts by valid suites came from gaps in coverage: large inputs, ties, rounding halves, empty
 inputs. Only one came from a test sharing the solution's mistake. Seeing the solution (B) did not
@@ -215,12 +319,14 @@ experiment.
   derived from it.
 * **Ground truth is imperfect.**
   * HumanEval+ is not complete: /95 shows a real bug it misses.
-  * The two official references disagree on some inputs, which affects 6 suites' validity labels.
+  * The two official references disagree on some inputs, which affects 5 suites' validity labels (section
+    3.3, sensitivity).
 * **The parser shapes the result.** Only single-line asserts calling the target function were kept: 33
   were dropped, and 1 suite ended up with NO_VERDICT.
 * **The exploratory parts came after the data was seen.** The per-assert analysis, the validity breakdown
-  and the audit were not pre-registered. The audit's labels are one reviewer's judgement, and only the
-  first wrong assert of each sampled suite was labelled.
+  and the audit were not pre-registered.
+* **The audit labels need human checking.** They come from one AI annotator, and only the first wrong
+  assert of each sampled suite was labelled.
 * **This does not measure Hydrameda.** Its planner, repair loop, VerificationPipeline, approval gate and
   consolidation were not involved. The result is about one model's own tests used as an acceptance check.
 
@@ -244,6 +350,9 @@ Rebuilding the numbers from saved data, no sandbox needed:
 .venv/bin/python evaluation/self_test/report.py asserts benchmarks/self_test/run1-round1 benchmarks/self_test/run1-round1-asserts
 ```
 ```bash
+.venv/bin/python evaluation/self_test/report.py exploratory benchmarks/self_test/run1-round1 benchmarks/self_test/run1-round1-asserts
+```
+```bash
 .venv/bin/python evaluation/self_test/charts.py benchmarks/self_test/run1-round1 benchmarks/self_test/run1-round1-asserts docs/img/self_test
 ```
 
@@ -255,6 +364,15 @@ directory:
 ```
 ```bash
 .venv/bin/python evaluation/self_test/report.py asserts-recheck benchmarks/self_test/run1-round1 /tmp/asserts-new
+```
+```bash
+.venv/bin/python evaluation/self_test/report.py asserts-recheck benchmarks/self_test/run1-round1 /tmp/asserts-new all
+```
+```bash
+.venv/bin/python evaluation/self_test/report.py asserts-solution benchmarks/self_test/run1-round1 /tmp/asserts-new
+```
+```bash
+.venv/bin/python evaluation/self_test/labelling.py sheet benchmarks/self_test/run1-round1 /tmp/asserts-new /tmp/labelling_sheet.csv
 ```
 ```bash
 .venv/bin/python evaluation/self_test/report.py audit benchmarks/self_test/run1-round1 /tmp/asserts-new
