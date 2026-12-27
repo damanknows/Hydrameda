@@ -102,8 +102,13 @@ def test_tampering_after_approval_is_rejected(opencode_backend, base_repo: Path)
                                           ("delete_file", "REJECTED_CHANGES")])
 def test_adapter_failure_skips_verification_and_never_completes(opencode_backend, base_repo, mode, status) -> None:
     opencode_backend["mode"] = mode
-    verifier_calls = []
-    graph.set_verifier_handler(lambda s: (verifier_calls.append(1), (0, "1 passed"))[1])
+    verifier_calls: list[int] = []
+
+    def verifier(s: object) -> tuple[int, str]:
+        verifier_calls.append(1)
+        return (0, "1 passed")
+
+    graph.set_verifier_handler(verifier)
     app = graph.build_hydrameda_graph(checkpointer=MemorySaver())
     cfg = {"configurable": {"thread_id": f"oc-graph-{mode}"}}
     final = app.invoke(_initial(f"oc-graph-{mode.replace('_', '-')}", base_repo), cfg)
@@ -119,7 +124,8 @@ def test_default_backend_is_llm(monkeypatch: pytest.MonkeyPatch) -> None:
     called = []
     graph.set_opencode_adapter_factory(lambda: called.append(1))
     try:
-        state = {"task_id": "t", "optimized_prompt": "x", "worktree_path": "", "structured_logs": []}
+        state: graph.HydramedaState = {"task_id": "t", "optimized_prompt": "x", "worktree_path": "",
+                                       "structured_logs": []}
         graph.set_llm_handler(lambda r, p: ('<file name="module.py">\nx = 1\n</file>', "mock"))
         out = graph.node_code_builder(state)
         assert called == [] and out["current_files"] == {"module.py": "x = 1\n"}
