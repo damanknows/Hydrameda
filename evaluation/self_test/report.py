@@ -5,7 +5,9 @@
   report.py breakdown DEST          descriptive counts by suite validity (not pre-registered)
   report.py asserts-run DEST OUT [W]  exploratory: run every assert alone vs canonical (sandbox, slow)
   report.py asserts DEST OUT        exploratory per-assert counts from OUT/asserts.jsonl.gz
-  report.py asserts-recheck DEST OUT  exploratory: failing asserts vs the HumanEval+ canonical (sandbox)
+  report.py asserts-solution DEST OUT  exploratory: every assert alone vs the model's own solution (sandbox)
+  report.py asserts-recheck DEST OUT [all]  exploratory: failing (or all) asserts vs the HumanEval+ canonical
+  report.py exploratory DEST OUT    exploratory: filtered suites, thresholds, sensitivity, clustering (no sandbox)
   report.py audit DEST OUT          exploratory: 15+15 sampled canonical-rejecting suites, probed (sandbox)
   report.py export RUN_DIR DEST     pack a finished run into DEST (gen.jsonl.gz, score.jsonl.gz, ...)
   report.py metrics DEST            print all metrics as JSON (DEST = an export or a run directory)
@@ -13,6 +15,7 @@
 """
 from __future__ import annotations
 
+import collections
 import gzip
 import json
 import shutil
@@ -218,8 +221,32 @@ def audit(src: Path, out: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def exploratory_all(src: Path, out: Path) -> dict[str, Any]:
+    """Every exploratory number of docs/SELF_TEST_REPORT.md section 3.3 (not pre-registered)."""
+    from evaluation.self_test import asserts
+    from evaluation.self_test import exploratory as ex
+
+    man, gen, score = load(src)
+    units = metrics.units_from_records(gen, score, entry_points(man))
+    canon = asserts.load(out)
+    sol = asserts.load_named(out, "asserts_solution.jsonl.gz")
+    plus = asserts.load_named(out, "asserts_plus_canonical_all.jsonl.gz")
+    v, s = ex.validity(canon), ex._index(sol)
+    return {"label": "EXPLORATORY, not pre-registered",
+            "per_assert_vs_own_solution": {k: dict(sorted(collections.Counter(
+                r["status"] for r in sol if r["suite"] == k).items())) for k in ex.SUITES},
+            "suite_vs_per_assert_consistency_mismatches": ex.consistency(units, s),
+            "filtered_suites_oracle": ex.filtered(units, v, s),
+            "filtered_suites_oracle_humaneval_base_truth": ex.filtered(units, v, s, "base"),
+            "wrong_rejected_by_suites_failing_reference": ex.broken_suite_rejections(units, v, s),
+            "thresholds": ex.thresholds(units, s),
+            "sensitivity": ex.sensitivity(units, canon, sol, plus),
+            "correct_accepted_by_suite_failing_reference": ex.correct_accepted_by_broken(units, v),
+            "clustering": ex.clustering(units, v)}
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) >= 3 and argv[0] in ("asserts-run", "asserts", "asserts-recheck", "audit"):
+    if len(argv) >= 3 and argv[0] in ("asserts-run", "asserts", "asserts-recheck", "asserts-solution", "exploratory", "audit"):
         from evaluation.self_test import asserts
 
         src, out = Path(argv[1]), Path(argv[2])
@@ -227,9 +254,19 @@ def main(argv: list[str]) -> int:
         if argv[0] == "asserts-run":
             asserts.run_per_assert(gen, _problems(man), out, int(argv[3]) if len(argv) > 3 else 6, source=str(src))
             return 0
+        if argv[0] == "exploratory":
+            print(json.dumps(exploratory_all(src, out), indent=1))
+            return 0
+        if argv[0] == "asserts-solution":
+            asserts.run_per_assert_vs_solution(gen, _problems(man), out)
+            return 0
         if argv[0] == "asserts-recheck":
             plus = load_problems(PLUS_DATASET, HUMANEVAL_PLUS_SHA256)
-            asserts.recheck_with_plus_canonical(asserts.load(out), plus, out)
+            if len(argv) > 3 and argv[3] == "all":
+                asserts.recheck_with_plus_canonical(asserts.load(out), plus, out, only_failing=False,
+                                                    name="asserts_plus_canonical_all.jsonl.gz")
+            else:
+                asserts.recheck_with_plus_canonical(asserts.load(out), plus, out)
             return 0
         if argv[0] == "asserts":
             units = metrics.units_from_records(gen, score, entry_points(man))

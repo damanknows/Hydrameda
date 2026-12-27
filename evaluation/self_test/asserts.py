@@ -181,11 +181,12 @@ def probe(problem: dict[str, Any], line: str, scorer: Scorer = score_code) -> st
 
 
 def recheck_with_plus_canonical(per_assert: list[dict[str, Any]], plus: dict[str, dict[str, Any]], dest: Path,
-                                workers: int = 6, scorer: Scorer = score_code) -> list[dict[str, Any]]:
+                                workers: int = 6, scorer: Scorer = score_code, only_failing: bool = True,
+                                name: str = "asserts_plus_canonical.jsonl.gz") -> list[dict[str, Any]]:
     """Re-runs every assert that failed on the original HumanEval canonical against the HumanEval+
     canonical (EvalPlus corrected some reference solutions). Same sandbox, same default limits.
     Writes DEST/asserts_plus_canonical.jsonl.gz. Problems missing from HumanEval+ are skipped."""
-    failing = [r for r in per_assert if r["status"] != "PASS" and r["task_id"] in plus]
+    failing = [r for r in per_assert if (not only_failing or r["status"] != "PASS") and r["task_id"] in plus]
     raw = dest / "raw_plus"
 
     def work(r: dict[str, Any]) -> dict[str, Any]:
@@ -204,7 +205,50 @@ def recheck_with_plus_canonical(per_assert: list[dict[str, Any]], plus: dict[str
 
     with ThreadPoolExecutor(max_workers=workers) as ex:
         recs = list(ex.map(work, failing))
-    with gzip.open(dest / "asserts_plus_canonical.jsonl.gz", "wt", encoding="utf-8") as fh:
+    with gzip.open(dest / name, "wt", encoding="utf-8") as fh:
         for rec in recs:
             fh.write(json.dumps(rec, sort_keys=True) + "\n")
     return recs
+
+
+def run_per_assert_vs_solution(gen: list[dict[str, Any]], problems: dict[str, dict[str, Any]], dest: Path,
+                               workers: int = 6, scorer: Scorer = score_code) -> list[dict[str, Any]]:
+    """Exploratory: each kept assert alone against the MODEL'S OWN solution of that problem and round
+    (same sandbox, same default limits as the suite-level `*_sol` jobs). Resumable via DEST/raw_solution.
+    Writes DEST/asserts_solution.jsonl.gz. Units whose solution is a MODEL_FAILURE are skipped."""
+    eps = {t: p["entry_point"] for t, p in problems.items()}
+    sols = {(r["round"], r["task_id"]): parse.parse_solution(r["reply"], r["done_reason"])
+            for r in gen if r["kind"] == "solution"}
+    jobs = [(s, i, a) for s in suites(gen, eps) for i, a in enumerate(s["asserts"])
+            if sols[(s["round"], s["task_id"])].model_failure is None]
+    raw = dest / "raw_solution"
+
+    def work(job: tuple[dict[str, Any], int, str]) -> dict[str, Any]:
+        s, i, line = job
+        p = raw / f"r{s['round']}" / store.slug(s["task_id"]) / f"{s['suite']}-{i:02d}.json"
+        old = store.read(p)
+        if old is not None:
+            return old
+        prob = problems[s["task_id"]]
+        cand = parse.candidate_module(prob["prompt"], sols[(s["round"], s["task_id"])].code)
+        suite = {"prompt": prob["prompt"], "test": parse.check_source([line]), "entry_point": prob["entry_point"]}
+        for _ in range(3):
+            res = scorer(cand, suite)
+            if res.status != "SANDBOX_ERROR":
+                rec = {"round": s["round"], "task_id": s["task_id"], "suite": s["suite"], "index": i,
+                       "assert": line, "status": res.status, "detail": res.detail[:300]}
+                store.write_atomic(p, rec)
+                return rec
+        raise RuntimeError(f"sandbox error for {s['task_id']} {s['suite']}[{i}]: {res.detail}")
+
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        recs = list(ex.map(work, jobs))
+    with gzip.open(dest / "asserts_solution.jsonl.gz", "wt", encoding="utf-8") as fh:
+        for rec in recs:
+            fh.write(json.dumps(rec, sort_keys=True) + "\n")
+    return recs
+
+
+def load_named(dest: Path, name: str) -> list[dict[str, Any]]:
+    with gzip.open(dest / name, "rt", encoding="utf-8") as fh:
+        return [json.loads(x) for x in fh if x.strip()]

@@ -378,6 +378,21 @@ def test_per_assert_analysis_counts_wrong_asserts_and_flags_mismatches(tmp_path:
     data = charts.build(out, dest, tmp_path / "img")
     assert data["wrong_asserts_per_suite"]["A"] == [s["A"]["wrong_asserts_per_suite"][b] for b in ("0", "1", "2", "3+")]
     assert (tmp_path / "img" / "verdicts.svg").read_text().startswith("<svg")
+    # Own-solution runs and the full HumanEval+ recheck feed `report.py exploratory`.
+    sol_calls: list[str] = []
+
+    def sol_scorer(code: str, suite: dict[str, Any], *a: Any, **k: Any) -> Any:
+        sol_calls.append(code)
+        return SimpleNamespace(status="FAIL" if "BAD1" in suite["test"] else "PASS", detail="")
+
+    srecs = asserts.run_per_assert_vs_solution(gen, {t: TOYS[t] for t in TOYS}, dest, 2, sol_scorer)
+    assert len(srecs) == len(recs) and all("def " in c for c in sol_calls)  # the model's code, not canonical
+    asserts.recheck_with_plus_canonical(asserts.load(dest), {t: TOYS[t] for t in TOYS}, dest, 2, plus_scorer,
+                                        only_failing=False, name="asserts_plus_canonical_all.jsonl.gz")
+    exp = report.exploratory_all(out, dest)
+    assert exp["label"].startswith("EXPLORATORY")
+    assert set(exp["sensitivity"]) == {"main", "HumanEval/95 counted as wrong", "HumanEval/25 excluded",
+                                       "assert validity by HumanEval+ reference"}
 
 
 def test_audit_sample_is_seeded_and_probe_only_takes_whitelisted_asserts() -> None:
@@ -400,3 +415,75 @@ def test_probe_reports_canonical_output_from_the_sandbox() -> None:
 
     detail = asserts.probe(TOYS["Toy/0"], "assert count_vowels('Python3.8') == 2")
     assert "(\"count_vowels('Python3.8')\", '1')" in detail
+
+
+# --------------------------------------------------------------------------- exploratory (post hoc)
+def _xu(tid: str, plus: str, a: str, b: str) -> dict[str, Any]:
+    return {"round": 1, "task_id": tid, "model_failure": None, "plus": plus, "base": plus, "A": a, "B": b,
+            "A_canon": None, "B_canon": None, "A_asserts": 2, "B_asserts": 2}
+
+
+def _recs(kind_field: str, table: dict[tuple[str, str], list[bool]]) -> list[dict[str, Any]]:
+    return [{"round": 1, "task_id": t, "suite": k, "index": i, kind_field: "PASS" if ok else "FAIL"}
+            for (t, k), oks in table.items() for i, ok in enumerate(oks)]
+
+
+def test_exploratory_filtered_thresholds_and_broken_suite_rejections() -> None:
+    from evaluation.self_test import exploratory as ex
+
+    units = [_xu("P/1", "FAIL", "REJECT", "REJECT"),   # wrong; A broken but also fails a correct assert
+             _xu("P/2", "FAIL", "REJECT", "ACCEPT"),   # wrong; A fails only its wrong assert
+             _xu("P/3", "PASS", "REJECT", "ACCEPT")]   # correct; rejected only by a wrong assert
+    canon = _recs("status", {("P/1", "A"): [False, True], ("P/1", "B"): [True, True],
+                             ("P/2", "A"): [False, True], ("P/2", "B"): [True, True],
+                             ("P/3", "A"): [False, True], ("P/3", "B"): [False, False]})
+    sol = _recs("status", {("P/1", "A"): [False, False], ("P/1", "B"): [True, False],
+                           ("P/2", "A"): [False, True], ("P/2", "B"): [True, True],
+                           ("P/3", "A"): [False, True], ("P/3", "B"): [True, True]})
+    v, s = ex.validity(canon), ex._index(sol)
+    f = ex.filtered(units, v, s)
+    assert f["A|wrong"] == {"ACCEPT": 1, "REJECT": 1} and f["A|correct"] == {"ACCEPT": 1}
+    assert f["B|correct"] == {"NO_ASSERTS_LEFT": 1} and f["B|wrong"] == {"ACCEPT": 1, "REJECT": 1}
+    br = ex.broken_suite_rejections(units, v, s)
+    assert br["A"] == {"rejected_by_suite_failing_reference": 2, "also_fails_a_correct_assert": 1,
+                       "fails_only_wrong_asserts": 1}
+    th = {r["threshold"]: r for r in ex.thresholds(units, s)["A"]["rows"]}
+    assert th[0.5]["wrong_accepted"] == 1 and th[0.5]["correct_rejected"] == 0
+    assert th[1.0]["wrong_accepted"] == 0 and th[1.0]["correct_rejected"] == 1
+    assert ex.consistency(units, s) == {"A": 0, "B": 0}
+    assert ex.correct_accepted_by_broken(units, v) == [
+        {"task_id": "P/3", "suite": "B", "plus": "PASS", "base": "PASS", "wrong_assert_indices": [0, 1]}]
+    cl = ex.clustering(units, v)
+    assert cl["wrong_asserts"] == 5 and cl["A_vs_B_suite_validity_same_problem"] == {
+        "A_broken|B_broken": 1, "A_broken|B_valid": 2}
+    # HumanEval+ validity: the second reference accepts P/1 A's first assert, so the suite becomes valid.
+    plus = _recs("plus_canonical_status", {("P/1", "A"): [True, True], ("P/2", "A"): [False, True],
+                                           ("P/3", "A"): [False, True], ("P/1", "B"): [True, True],
+                                           ("P/2", "B"): [True, True], ("P/3", "B"): [False, False]})
+    assert all(ex.validity(canon, plus)[(1, "P/1", "A")].values())
+
+
+def test_labelling_sheet_has_no_labels_and_agreement_kappa(tmp_path: Path) -> None:
+    from evaluation.self_test import labelling as lab
+
+    assert lab.sides("assert f(2) == 3", "f") == ("f(2)", "3")
+    assert lab.sides("assert f(2) != 3", "f") == ("f(2)", "!= 3")
+    assert lab.sides("assert f(2)", "f") == ("f(2)", "a true value")
+    with pytest.raises(ValueError):
+        lab.sides("assert f(__import__('os'))", "f")
+    fake = lambda code, suite, *a, **k: SimpleNamespace(detail="RuntimeError: VALUE 7")
+    rows = lab.build_sheet([{"task_id": "Toy/0", "suite": "A", "first_wrong": "assert count_vowels('ab') == 3"}],
+                           TOYS, fake)
+    assert rows[0]["reference_output"] == "7" and rows[0]["expected_value"] == "3"
+    assert rows[0]["label"] == "" and rows[0]["comment"] == "" and tuple(rows[0]) == lab.COLUMNS
+    a = {"C1": "misread problem", "C2": "invalid input", "C3": "wrong expected value", "C4": ""}
+    b = {"C1": "misread problem", "C2": "wrong expected value", "C3": "wrong expected value", "C4": "other"}
+    r = lab.agreement(a, b)
+    # po = 2/3; pe = (1*1 + 1*0 + 1*2)/9 = 1/3; kappa = (2/3 - 1/3) / (2/3) = 0.5
+    assert r["cases_compared"] == 3 and r["unlabelled_in_either"] == 1 and r["cohens_kappa"] == 0.5
+    assert r["percent_agreement"] == 66.7
+    with pytest.raises(ValueError, match="unknown labels"):
+        lab.agreement({"C1": "typo"}, {"C1": "other"})
+    p1 = tmp_path / "s1.csv"
+    lab.write_sheet(rows, p1)
+    assert lab.read_labels(p1) == {"C01": ""}
