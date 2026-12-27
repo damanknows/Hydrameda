@@ -1,0 +1,17 @@
+{
+ "calls_expected": 489,
+ "calls_saved": 489,
+ "cut_off_calls": 0,
+ "eval_seconds": 9452.0,
+ "finished": "2026-12-27T22:17:50+0530",
+ "gen_missing": 0,
+ "output_tokens": 95197,
+ "prompt_tokens": 142256,
+ "round": 1,
+ "score_missing": 0,
+ "solution_model_failures": 0,
+ "tests_no_verdict": {
+  "tests_a": 1,
+  "tests_b": 0
+ }
+}

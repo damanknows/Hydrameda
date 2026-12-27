@@ -1,0 +1,64 @@
+{
+ "base": "http://127.0.0.1:11434",
+ "model": {
+  "tag": "qwen2.5-coder:3b",
+  "digest": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+  "size_bytes": 1929912626,
+  "details": {
+   "parent_model": "",
+   "format": "gguf",
+   "family": "qwen2",
+   "families": [
+    "qwen2"
+   ],
+   "parameter_size": "3.1B",
+   "quantization_level": "Q4_K_M"
+  },
+  "parameters": null,
+  "ollama_version": "0.40.22",
+  "base": "http://127.0.0.1:11434"
+ },
+ "hardware": {
+  "mem_total_kib": 24225824,
+  "mem_available_kib": 15280724,
+  "swap_used_kib": 1428,
+  "cpu_temp_c": 76.0,
+  "cpu_crit_c": 100.0,
+  "ac_power": true,
+  "disk_free_gib": 643.0,
+  "loadavg": [
+   6.21435546875,
+   7.42333984375,
+   6.72705078125
+  ],
+  "logical_cpus": 12
+ },
+ "results": [
+  {
+   "threads": 4,
+   "parallel": 2,
+   "requests": 10,
+   "wall_s": 142.8,
+   "output_tokens": 1366,
+   "prompt_tokens": 1697,
+   "output_tokens_per_s": 9.56,
+   "mean_request_s": 26.8,
+   "swap_growth_kib": 0,
+   "min_avail_kib": 15198988,
+   "max_temp_c": 99.0
+  },
+  {
+   "threads": 6,
+   "parallel": 2,
+   "requests": 10,
+   "wall_s": 149.2,
+   "output_tokens": 1406,
+   "prompt_tokens": 1697,
+   "output_tokens_per_s": 9.42,
+   "mean_request_s": 28.0,
+   "swap_growth_kib": 0,
+   "min_avail_kib": 15156712,
+   "max_temp_c": 99.0
+  }
+ ]
+}

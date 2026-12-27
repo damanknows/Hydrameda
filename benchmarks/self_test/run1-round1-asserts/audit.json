@@ -1,0 +1,302 @@
+[
+ {
+  "task_id": "HumanEval/17",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 6,
+  "first_wrong": "assert parse_music('o| o| o| .| .| .| .| .| .| .|') == [2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1]",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [(\"parse_music('o| o| o| .| .| .| .| .| .| .|')\", '[2, 2, 2, 1, 1, 1, 1, 1, 1, 1]'), ('[2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1]', '[2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1]')]"
+ },
+ {
+  "task_id": "HumanEval/24",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 3,
+  "first_wrong": "assert largest_divisor(1) == 1",
+  "status": "FAIL",
+  "detail": "candidate raised ZeroDivisionError",
+  "canonical": "RuntimeError: AUDIT [('largest_divisor(1)', 'raises candidate raised ZeroDivisionError'), ('1', '1')]"
+ },
+ {
+  "task_id": "HumanEval/28",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 1,
+  "first_wrong": "assert concatenate(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']) == 'onetwothreetwofourfivesixsevensieteightnine'",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [(\"concatenate(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'])\", \"'onetwothreefourfivesixseveneightnineten'\"), (\"'onetwothreetwofourfivesixsevensieteightnine'\", \"'onetwothreetwofourfivesixsevensieteightnine'\")]"
+ },
+ {
+  "task_id": "HumanEval/56",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 1,
+  "first_wrong": "assert correct_bracketing(\"<><\") == True",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [(\"correct_bracketing('<><')\", 'False'), ('True', 'True')]"
+ },
+ {
+  "task_id": "HumanEval/86",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 5,
+  "first_wrong": "assert anti_shuffle('Python Programming') == 'Phnoty gimnnoargm'",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [(\"anti_shuffle('Python Programming')\", \"'Phnoty Paggimmnorr'\"), (\"'Phnoty gimnnoargm'\", \"'Phnoty gimnnoargm'\")]"
+ },
+ {
+  "task_id": "HumanEval/90",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 5,
+  "first_wrong": "assert next_smallest([2, 1]) == 1",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('next_smallest([2, 1])', '2'), ('1', '1')]"
+ },
+ {
+  "task_id": "HumanEval/91",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 2,
+  "first_wrong": "assert is_bored(\"Today is a good day. I am happy. I am content.\") == 1",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [(\"is_bored('Today is a good day. I am happy. I am content.')\", '2'), ('1', '1')]"
+ },
+ {
+  "task_id": "HumanEval/104",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 4,
+  "first_wrong": "assert unique_digits([123, 456, 789, 101]) == [101]",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('unique_digits([123, 456, 789, 101])', '[]'), ('[101]', '[101]')]"
+ },
+ {
+  "task_id": "HumanEval/105",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 2,
+  "first_wrong": "assert by_length([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) == [\"One\", \"Two\", \"Three\", \"Four\", \"Five\", \"Six\", \"Seven\", \"Eight\", \"Nine\", \"Ten\"]",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('by_length([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])', \"['Nine', 'Eight', 'Seven', 'Six', 'Five', 'Four', 'Three', 'Two', 'One']\"), (\"['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']\", \"['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']\")]"
+ },
+ {
+  "task_id": "HumanEval/107",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 6,
+  "first_wrong": "assert even_odd_palindrome(99) == (18, 30)",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('even_odd_palindrome(99)', '(8, 10)'), ('(18, 30)', '(18, 30)')]"
+ },
+ {
+  "task_id": "HumanEval/109",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 2,
+  "first_wrong": "assert move_one_ball([2, 1, 3, 4, 5]) == True",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('move_one_ball([2, 1, 3, 4, 5])', 'False'), ('True', 'True')]"
+ },
+ {
+  "task_id": "HumanEval/124",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 2,
+  "first_wrong": "assert valid_date('12-31-2023') == True",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [(\"valid_date('12-31-2023')\", 'False'), ('True', 'True')]"
+ },
+ {
+  "task_id": "HumanEval/128",
+  "suite": "A",
+  "asserts": 9,
+  "wrong": 5,
+  "first_wrong": "assert prod_signs([1, -2, 3, -4]) == 20",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('prod_signs([1, -2, 3, -4])', '10'), ('20', '20')]"
+ },
+ {
+  "task_id": "HumanEval/135",
+  "suite": "A",
+  "asserts": 10,
+  "wrong": 7,
+  "first_wrong": "assert can_arrange([5, 4, 3, 2, 1]) == 0",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('can_arrange([5, 4, 3, 2, 1])', '4'), ('0', '0')]"
+ },
+ {
+  "task_id": "HumanEval/142",
+  "suite": "A",
+  "asserts": 9,
+  "wrong": 5,
+  "first_wrong": "assert sum_squares([10, 20, 30, 40, 50, 60]) == 1800",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('sum_squares([10, 20, 30, 40, 50, 60])', '126810'), ('1800', '1800')]"
+ },
+ {
+  "task_id": "HumanEval/3",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 1,
+  "first_wrong": "assert below_zero([-100, 100]) == False",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('below_zero([-100, 100])', 'True'), ('False', 'False')]"
+ },
+ {
+  "task_id": "HumanEval/5",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 1,
+  "first_wrong": "assert intersperse([0, 0, 0, 0], 5) == [0, 5, 0, 5, 0, 5, 0, 5]",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('intersperse([0, 0, 0, 0], 5)', '[0, 5, 0, 5, 0, 5, 0]'), ('[0, 5, 0, 5, 0, 5, 0, 5]', '[0, 5, 0, 5, 0, 5, 0, 5]')]"
+ },
+ {
+  "task_id": "HumanEval/21",
+  "suite": "B",
+  "asserts": 9,
+  "wrong": 5,
+  "first_wrong": "assert rescale_to_unit([10.0, 10.0, 10.0, 10.0, 10.0]) == [0.0] * 5",
+  "status": "FAIL",
+  "detail": "candidate raised ZeroDivisionError",
+  "canonical": "RuntimeError: AUDIT [('rescale_to_unit([10.0, 10.0, 10.0, 10.0, 10.0])', 'raises candidate raised ZeroDivisionError'), ('[0.0] * 5', '[0.0, 0.0, 0.0, 0.0, 0.0]')]"
+ },
+ {
+  "task_id": "HumanEval/42",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 1,
+  "first_wrong": "assert incr_list([-0.5, -1.5, -2.5]) == [-0.5, -1.5, -2.5]",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('incr_list([-0.5, -1.5, -2.5])', '[0.5, -0.5, -1.5]'), ('[-0.5, -1.5, -2.5]', '[-0.5, -1.5, -2.5]')]"
+ },
+ {
+  "task_id": "HumanEval/43",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 1,
+  "first_wrong": "assert pairs_sum_to_zero([-2, -2, 4]) == True",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('pairs_sum_to_zero([-2, -2, 4])', 'False'), ('True', 'True')]"
+ },
+ {
+  "task_id": "HumanEval/46",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 6,
+  "first_wrong": "assert fib4(4) == 4",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('fib4(4)', '2'), ('4', '4')]"
+ },
+ {
+  "task_id": "HumanEval/52",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 5,
+  "first_wrong": "assert below_threshold([3, 3, 3, 3], 4) == False",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('below_threshold([3, 3, 3, 3], 4)', 'True'), ('False', 'False')]"
+ },
+ {
+  "task_id": "HumanEval/76",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 1,
+  "first_wrong": "assert is_simple_power(0, 0) == True",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('is_simple_power(0, 0)', 'False'), ('True', 'True')]"
+ },
+ {
+  "task_id": "HumanEval/88",
+  "suite": "B",
+  "asserts": 9,
+  "wrong": 2,
+  "first_wrong": "assert sort_array([1, 3, 5, 7, 9]) == [1, 3, 5, 7, 9]",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('sort_array([1, 3, 5, 7, 9])', '[9, 7, 5, 3, 1]'), ('[1, 3, 5, 7, 9]', '[1, 3, 5, 7, 9]')]"
+ },
+ {
+  "task_id": "HumanEval/112",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 5,
+  "first_wrong": "assert reverse_delete(\"racecar\", \"c\") == ('raeaa', False)",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [(\"reverse_delete('racecar', 'c')\", \"('raear', True)\"), (\"('raeaa', False)\", \"('raeaa', False)\")]"
+ },
+ {
+  "task_id": "HumanEval/119",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 5,
+  "first_wrong": "assert match_parens(['(', '(']) == 'Yes'",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [(\"match_parens(['(', '('])\", \"'No'\"), (\"'Yes'\", \"'Yes'\")]"
+ },
+ {
+  "task_id": "HumanEval/124",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 2,
+  "first_wrong": "assert valid_date('12-31-2021') == True",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [(\"valid_date('12-31-2021')\", 'False'), ('True', 'True')]"
+ },
+ {
+  "task_id": "HumanEval/131",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 1,
+  "first_wrong": "assert digits(102030) == 0",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('digits(102030)', '3'), ('0', '0')]"
+ },
+ {
+  "task_id": "HumanEval/145",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 6,
+  "first_wrong": "assert order_by_points([5, 55, 22, 11, 1]) == [1, 5, 11, 22, 55]",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [('order_by_points([5, 55, 22, 11, 1])', '[1, 11, 22, 5, 55]'), ('[1, 5, 11, 22, 55]', '[1, 5, 11, 22, 55]')]"
+ },
+ {
+  "task_id": "HumanEval/153",
+  "suite": "B",
+  "asserts": 10,
+  "wrong": 4,
+  "first_wrong": "assert Strongest_Extension('BaseClass', ['ExtendedClass1', 'Ext2', 'EXT3']) == 'BaseClass.ExtendedClass1'",
+  "status": "FAIL",
+  "detail": "official assertion failed",
+  "canonical": "RuntimeError: AUDIT [(\"Strongest_Extension('BaseClass', ['ExtendedClass1', 'Ext2', 'EXT3'])\", \"'BaseClass.EXT3'\"), (\"'BaseClass.ExtendedClass1'\", \"'BaseClass.ExtendedClass1'\")]"
+ }
+]

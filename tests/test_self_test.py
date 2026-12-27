@@ -1,0 +1,402 @@
+"""Self-test acceptance experiment (evaluation/self_test/): verdict rules, parsing, prompts, leakage,
+resume after power-off, metrics, and a sandboxed known-wrong solution that weak tests accept."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from evaluation.humaneval_official import (
+    HUMANEVAL_PLUS_SHA256,
+    HUMANEVAL_SHA256,
+    canonical_code,
+    load_problems,
+    score_code,
+)
+from evaluation.self_test import experiment, metrics, parse, prompts, run, store
+from evaluation.self_test.ollama_client import check_loopback
+from evaluation.self_test.toy_problems import TOYS
+from tests.test_humaneval_scorer import needs_sandbox
+
+ROOT = Path(__file__).resolve().parent.parent
+HE = ROOT / "benchmarks" / "official" / "humaneval" / "HumanEval.jsonl.gz"
+HEP = ROOT / "benchmarks" / "official" / "humanevalplus" / "HumanEvalPlus-OriginFmt.jsonl.gz"
+needs_data = pytest.mark.skipif(not (HE.exists() and HEP.exists()), reason="official datasets not present")
+
+
+# --------------------------------------------------------------------------- verdict rules
+def _tp(asserts: list[str], cut: bool = False) -> parse.TestsParse:
+    return parse.TestsParse(asserts=asserts, cut_off=cut)
+
+
+def test_verdict_rules() -> None:
+    one = ["assert f(1) == 1"]
+    assert parse.verdict(_tp(one), "PASS") == "ACCEPT"
+    for st in ("FAIL", "TIMEOUT", "WRONG_INTERFACE"):
+        assert parse.verdict(_tp(one), st) == "REJECT"
+    assert parse.verdict(_tp([]), "PASS") == "NO_VERDICT"          # no valid assert
+    assert parse.verdict(_tp(one, cut=True), "PASS") == "NO_VERDICT"  # cut off
+    with pytest.raises(ValueError):
+        parse.verdict(_tp(one), "SANDBOX_ERROR")  # infrastructure is never a verdict
+    with pytest.raises(ValueError):
+        parse.check_source([])
+
+
+def test_solution_parse_model_failures() -> None:
+    ok = parse.parse_solution("```python\ndef f(x):\n    return x\n```", "stop")
+    assert ok.model_failure is None and ok.code.startswith("def f")
+    assert parse.parse_solution("```python\ndef f(x):\n    return x\n```", "length").model_failure == "cut_off"
+    assert str(parse.parse_solution("```python\ndef f(x)\n    return\n```", "stop").model_failure).startswith("syntax_error")
+    assert parse.parse_solution("", "stop").model_failure is not None
+    # An unclosed final block (the model ran out of words, not tokens) is still extracted.
+    assert parse.extract_code("text\n```python\ndef g():\n    pass\n") == "def g():\n    pass\n"
+    assert parse.candidate_module("from typing import List\n\ndef f():\n    '''d'''\n", "def f():\n    return 1\n").startswith(
+        "from typing import List")
+
+
+def test_assert_whitelist_blocks_escape_attempts() -> None:
+    ok = ["assert f(1) == 2", "assert f([1, 2]) == [2, 1], 'msg'", "assert abs(f(0.1) - 0.2) < 1e-9",
+          "assert f('a') is None", "assert sorted(f({1: 2})) == [1]", "assert not f(-1)",
+          "assert isinstance(f(1), int)", "assert f(1)[0:2] == (1, 2)", "assert f(1, k=2) in (1, 2)"]
+    for line in ok:
+        assert parse.assert_problem(line, "f") is None, line
+    bad = {
+        "assert f(1).__class__": "Attribute", "assert f(__import__('os'))": "name", "assert f(globals())": "name",
+        "assert f(eval('1'))": "name", "assert f(print('HE-RESULT x {}'))": "name", "assert f(2 ** 99999)": "Pow",
+        "assert [f(i) for i in range(3)]": "ListComp", "assert (lambda: f(1))()": "call target",
+        "assert g(1) == 1": "name", "assert 1 == 1": "does not call", "f(1) == 1": "not a single assert",
+        "assert f(1); import os": "not a single assert", "assert f(x) == 1": "name", "assert f(1) ==": "syntax",
+        "assert f(*[1])": "Starred", "assert f(y := 1)": "NamedExpr",
+    }
+    for line, why in bad.items():
+        reason = parse.assert_problem(line, "f")
+        assert reason is not None and why.lower() in reason.lower(), (line, reason)
+
+
+def test_parse_tests_keeps_ten_single_line_asserts() -> None:
+    reply = "```python\n# tests\nfrom m import f\n" + "".join(f"assert f({i}) == {i}\n" for i in range(14)) + \
+            "assert f(1).real == 1\nassert (f(1) ==\n    1)\n```"
+    t = parse.parse_tests(reply, "stop", "f")
+    assert len(t.asserts) == 10 and t.asserts[0] == "assert f(0) == 0"
+    assert t.other_lines == 2  # the import and the continuation line
+    assert {why for _, why in t.invalid} >= {"disallowed Attribute", "syntax"}
+    assert parse.parse_tests(reply, "length", "f").no_verdict
+    assert parse.parse_tests("No tests, sorry.", "stop", "f").no_verdict
+    assert parse.check_source(t.asserts).startswith("def check(candidate):\n    assert f(0) == 0\n")
+
+
+# --------------------------------------------------------------------------- prompts and leakage
+def test_a_and_b_prompts_differ_only_by_the_solution_block() -> None:
+    p = TOYS["Toy/2"]
+    sol = "def second_largest(nums):\n    return None\n"
+    a = prompts.tests_prompt(p["prompt"], p["entry_point"])
+    b = prompts.tests_prompt(p["prompt"], p["entry_point"], sol)
+    block = prompts.SOLUTION_BLOCK.format(solution=sol)
+    assert b == a + block and b.replace(block, "") == a and sol in b and sol not in a
+    assert len(prompts.prompt_version()) == 16
+
+
+class _Guarded(dict):  # type: ignore[type-arg]
+    """A problem whose answer-key fields raise if a prompt builder touches them."""
+
+    def __getitem__(self, k: str) -> Any:
+        if k not in ("prompt", "entry_point", "task_id"):
+            raise AssertionError(f"prompt builder read forbidden field {k!r}")
+        return super().__getitem__(k)
+
+
+@needs_data
+def test_no_prompt_can_see_tests_solutions_or_scores() -> None:
+    base = load_problems(HE, HUMANEVAL_SHA256)
+    plus = load_problems(HEP, HUMANEVAL_PLUS_SHA256)
+    assert len(base) == 164
+    for tid, p in base.items():
+        g = _Guarded(p)
+        texts = [experiment.build_prompt(g, "solution"), experiment.build_prompt(g, "tests_a"),
+                 experiment.build_prompt(g, "tests_b", "def x():\n    pass\n")]
+        canon = p["canonical_solution"].strip()
+        for t in texts:
+            assert "def check(" not in t and "METADATA" not in t and "candidate(" not in t, tid
+            assert "inputs = " not in t and "results = " not in t, tid
+            assert p["test"].strip()[:120] not in t and plus[tid]["test"].strip()[:120] not in t, tid
+            if len(canon) >= 40:  # short canonicals (e.g. `return a + b`) can occur in any text
+                assert canon not in t, tid
+    with pytest.raises(ValueError):
+        experiment.build_prompt(base["HumanEval/0"], "tests_b")  # B always needs its own solution
+
+
+def test_loopback_only() -> None:
+    assert check_loopback("http://127.0.0.1:11434") == "http://127.0.0.1:11434"
+    for bad in ("https://api.example.com", "http://10.0.0.2:11434", "http://127.0.0.1:11434/v1"):
+        with pytest.raises(ValueError):
+            check_loopback(bad)
+
+
+# --------------------------------------------------------------------------- resume after power-off
+class PowerOff(BaseException):
+    """Escapes every `except Exception`, like the process dying mid-round."""
+
+
+def _fake_chat(log: list[tuple[str, int]], die_after: int | None = None) -> experiment.Chat:
+    def chat(prompt: str, opts: dict[str, Any]) -> dict[str, Any]:
+        if die_after is not None and len(log) >= die_after:
+            raise PowerOff()
+        log.append((prompt[:60], opts["seed"]))
+        ep = next((p["entry_point"] for p in TOYS.values() if p["entry_point"] in prompt), "f")
+        reply = (f"```python\nassert {ep}('x') is not object\n```" if "Write tests" in prompt
+                 else f"```python\ndef {ep}(*a):\n    return 1\n```")
+        return {"reply": reply, "done_reason": "stop", "prompt_tokens": 10, "output_tokens": 5,
+                "eval_s": 0.1, "prompt_eval_s": 0.1, "load_s": 0.0, "wall_s": 0.2, "model_reported": "fake"}
+    return chat
+
+
+def _fake_scorer(calls: list[str]) -> experiment.Scorer:
+    def scorer(code: str, problem: dict[str, Any], *a: Any, **k: Any) -> Any:
+        calls.append(problem["test"][:30])
+        return SimpleNamespace(status="PASS", detail="", duration_s=0.0, calls=1)
+    return scorer
+
+
+def _args(out: Path, *extra: str) -> list[str]:
+    return ["--out", str(out), "--toy", "--allow-dirty", "--allow-in-repo", "--score-parallel", "2", *extra]
+
+
+def test_resume_after_power_off_redoes_only_missing_calls(tmp_path: Path) -> None:
+    out = tmp_path / "run"
+    log: list[tuple[str, int]] = []
+    with pytest.raises(PowerOff):
+        run.main(_args(out, "--rounds", "2"), chat=_fake_chat(log, die_after=7), scorer=_fake_scorer([]))
+    first = list(log)
+    saved = sorted(out.glob("gen/r1/*/*.json"))
+    assert 0 < len(saved) <= 7 and not (out / "rounds" / "r1.json").exists()
+    # A torn temp file and a truncated record (power-off during a write) must both be redone.
+    (saved[0].parent / ".solution.json.123.tmp").write_text("{")
+    victim = saved[-1]
+    victim.write_text('{"round": 1, "task')
+    log2: list[tuple[str, int]] = []
+    assert run.main(_args(out, "--resume"), chat=_fake_chat(log2), scorer=_fake_scorer([])) == 0
+    per_round = len(TOYS) * len(experiment.KINDS)
+    assert len(first) - 1 + len(log2) == 2 * per_round  # every call once, plus the corrupted one again
+    assert len(set(log2) & set(first)) <= 1             # only the corrupted record was regenerated
+    for rnd in (1, 2):
+        assert json.loads((out / "rounds" / f"r{rnd}.json").read_text())["calls_saved"] == per_round
+        assert not experiment.round_complete(out, list(TOYS), rnd, "gen")
+    # Seeds depend only on (round, task, kind) and are recorded.
+    rec = store.read(store.gen_path(out, 2, "Toy/1", "tests_b"))
+    assert rec and rec["seed"] == experiment.seed_for(2, "Toy/1", "tests_b") and rec["options"]["temperature"] == 0.7
+    # Resume refuses a changed prompt template.
+    man = json.loads((out / "manifest.json").read_text())
+    man["prompt_version"] = "0" * 16
+    store.write_atomic(out / "manifest.json", man)
+    with pytest.raises(SystemExit, match="prompt templates changed"):
+        run.main(_args(out, "--resume"), chat=_fake_chat([]), scorer=_fake_scorer([]))
+
+
+def test_stop_only_at_round_end(tmp_path: Path) -> None:
+    out = tmp_path / "run"
+    log: list[tuple[str, int]] = []
+    out.parent.mkdir(exist_ok=True)
+
+    def chat(prompt: str, opts: dict[str, Any]) -> dict[str, Any]:
+        (out / "STOP").touch()  # a stop request in the middle of round 1
+        return _fake_chat(log)(prompt, opts)
+
+    assert run.main(_args(out, "--rounds", "3"), chat=chat, scorer=_fake_scorer([])) == 0
+    assert (out / "rounds" / "r1.json").exists() and not (out / "rounds" / "r2.json").exists()
+    assert len(log) == len(TOYS) * len(experiment.KINDS)  # round 1 finished in full, round 2 never started
+
+
+def test_run_dir_must_be_outside_repo() -> None:
+    with pytest.raises(SystemExit, match="outside the repository"):
+        run.main(["--out", str(ROOT / "nope"), "--toy"], chat=_fake_chat([]), scorer=_fake_scorer([]))
+
+
+# --------------------------------------------------------------------------- metrics
+def _u(tid: str, rnd: int, plus: str, a: str | None, b: str | None, a_c: str | None = "PASS",
+       b_c: str | None = "PASS", mf: str | None = None) -> dict[str, Any]:
+    return {"round": rnd, "task_id": tid, "model_failure": mf, "plus": plus, "base": plus,
+            "A": a, "B": b, "A_canon": a_c, "B_canon": b_c, "A_asserts": 3, "B_asserts": 3}
+
+
+def test_metrics_counts_gate_and_bootstrap() -> None:
+    small = [_u("P/1", 1, "FAIL", "ACCEPT", "REJECT"), _u("P/2", 1, "FAIL", "REJECT", "REJECT"),
+             _u("P/3", 1, "PASS", "REJECT", "ACCEPT"), _u("P/4", 1, "FAIL", "NO_VERDICT", "ACCEPT", b_c="FAIL"),
+             _u("P/5", 1, "FAIL", None, None, mf="cut_off")]
+    r = metrics.compute(small)
+    a = r["grounds"]["plus"]["A"]
+    assert r["model_failure"] == 1 and r["model_failure_reasons"] == {"cut_off": 1}
+    assert a["wrong_verdicts"] == {"ACCEPT": 1, "NO_VERDICT": 1, "REJECT": 1}
+    w = a["wrong_accept_rate"]
+    assert (w["numerator"], w["denominator"], w["reportable"], w["rate"]) == (1, 2, False, None)  # counts only
+    assert a["wrong_accept_rate_incl_no_verdict"]["denominator"] == 3
+    b = r["grounds"]["plus"]["B"]
+    assert b["wrong_accepts_split"] == {"tests_valid_missed_bug": 0, "tests_themselves_wrong": 1}
+    assert r["grounds"]["plus"]["A"]["false_reject_rate"]["numerator"] == 1
+
+    # 40 problems x 3 rounds: wrong solutions, A accepts every other problem, B accepts all.
+    big = [_u(f"P/{p}", rnd, "FAIL", "ACCEPT" if p % 2 else "REJECT", "ACCEPT") for p in range(40) for rnd in (1, 2, 3)]
+    r = metrics.compute(big)
+    w = r["grounds"]["plus"]["A"]["wrong_accept_rate"]
+    assert w["reportable"] and w["denominator"] == 120 and w["problems_in_denominator"] == 40 and w["rate"] == 0.5
+    lo, hi = w["ci95"]
+    assert lo < 0.5 < hi and hi - lo > 0.2  # clustered: 40 problems, not 120 independent samples
+    assert metrics.compute(big)["grounds"]["plus"]["A"]["wrong_accept_rate"]["ci95"] == w["ci95"]  # fixed seed
+    pr = r["grounds"]["plus"]["paired_A_vs_B"]
+    assert pr["n"] == 120 and pr["only_b_accepts"] == 60 and pr["only_a_accepts"] == 0
+    assert pr["difference_b_minus_a"] == 0.5 and pr["ci95"][0] > 0
+    # 30 wrong solutions from only 10 problems: not reportable.
+    narrow = [_u(f"P/{p}", rnd, "FAIL", "ACCEPT", "ACCEPT") for p in range(10) for rnd in (1, 2, 3)]
+    assert not metrics.compute(narrow)["grounds"]["plus"]["A"]["wrong_accept_rate"]["reportable"]
+
+
+def test_units_from_records_skips_incomplete_and_model_failures() -> None:
+    def g(rnd: int, tid: str, kind: str, reply: str, dr: str = "stop") -> dict[str, Any]:
+        return {"round": rnd, "task_id": tid, "kind": kind, "reply": reply, "done_reason": dr}
+    gen = [g(1, "Toy/0", "solution", "```python\ndef count_vowels(s):\n    return 0\n```"),
+           g(1, "Toy/0", "tests_a", "```python\nassert count_vowels('a') == 1\n```"),
+           g(1, "Toy/0", "tests_b", "nothing"),
+           g(1, "Toy/1", "solution", "```python\ndef clamp(", "length"),
+           g(1, "Toy/1", "tests_a", "x"), g(1, "Toy/1", "tests_b", "x"),
+           g(1, "Toy/2", "solution", "```python\ndef f(): pass\n```")]  # incomplete unit
+    score = [{"round": 1, "task_id": "Toy/0", "job": j, "status": s}
+             for j, s in (("sol_plus", "FAIL"), ("sol_base", "FAIL"), ("a_sol", "FAIL"), ("a_canon", "PASS"))]
+    units = metrics.units_from_records(gen, score, {t: p["entry_point"] for t, p in TOYS.items()})
+    assert [u["task_id"] for u in units] == ["Toy/0", "Toy/1"]
+    assert (units[0]["A"], units[0]["B"], units[0]["plus"]) == ("REJECT", "NO_VERDICT", "FAIL")
+    assert units[1]["model_failure"] == "cut_off" and units[1]["A"] is None
+
+
+# --------------------------------------------------------------------------- real sandbox
+IS_EVEN = {"task_id": "Toy/even", "entry_point": "is_even",
+           "prompt": 'def is_even(n: int) -> bool:\n    """Return True if n is even."""\n',
+           "canonical_solution": "    return n % 2 == 0\n",
+           "test": "def check(candidate):\n    for n in range(-5, 6):\n        assert candidate(n) == (n % 2 == 0)\n"}
+
+
+@needs_sandbox
+def test_weak_tests_accept_a_known_wrong_solution_in_the_sandbox() -> None:
+    wrong = parse.candidate_module(IS_EVEN["prompt"], "def is_even(n):\n    return n % 4 == 0\n")
+    assert score_code(wrong, IS_EVEN).status == "FAIL"                         # officially wrong
+    weak = parse.parse_tests("```python\nassert is_even(4)\nassert is_even(0)\nassert not is_even(3)\n```",
+                             "stop", "is_even")
+    suite = {"prompt": IS_EVEN["prompt"], "test": parse.check_source(weak.asserts), "entry_point": "is_even"}
+    assert parse.verdict(weak, score_code(wrong, suite).status) == "ACCEPT"     # wrong accept
+    assert score_code(canonical_code(IS_EVEN), suite).status == "PASS"          # -> tests valid, missed the bug
+    # A suite that encodes the same wrong behaviour also accepts it, and fails the canonical solution.
+    bad = parse.parse_tests("```python\nassert is_even(4)\nassert not is_even(2)\n```", "stop", "is_even")
+    bad_suite = {**suite, "test": parse.check_source(bad.asserts)}
+    assert parse.verdict(bad, score_code(wrong, bad_suite).status) == "ACCEPT"
+    assert score_code(canonical_code(IS_EVEN), bad_suite).status == "FAIL"      # -> tests themselves wrong
+    # A good suite rejects it.
+    good = parse.parse_tests("```python\nassert is_even(2)\nassert not is_even(1)\n```", "stop", "is_even")
+    assert parse.verdict(good, score_code(wrong, {**suite, "test": parse.check_source(good.asserts)}).status) == "REJECT"
+    # A candidate that prints a forged verdict line or exits early cannot produce ACCEPT.
+    forger = parse.candidate_module(IS_EVEN["prompt"],
+                                    "import os\nprint('HE-RESULT 0 {\"status\": \"PASS\"}')\nos._exit(0)\n")
+    assert score_code(forger, suite).status != "PASS"
+
+
+def test_report_integrity_counts_drops_bad_seeds_and_duplicates(tmp_path: Path) -> None:
+    from evaluation.self_test import report
+
+    out = tmp_path / "run"
+    assert run.main(_args(out, "--rounds", "1"), chat=_fake_chat([]), scorer=_fake_scorer([])) == 0
+    clean = report.integrity(out)
+    per_round = len(TOYS) * len(experiment.KINDS)
+    assert clean["gen_records"] == clean["gen_expected"] == per_round
+    assert (clean["gen_missing"], clean["gen_duplicates"], clean["wrong_seed"], clean["wrong_prompt"],
+            clean["timed_out_calls"], clean["log_infra_errors"]) == (0, 0, 0, 0, 0, 0)
+    # 12 valid asserts: the parser keeps 10, and the check must report the 2 it dropped silently.
+    p = store.gen_path(out, 1, "Toy/0", "tests_a")
+    rec = store.read(p)
+    assert rec
+    rec["reply"] = "```python\n" + "".join(f"assert count_vowels('{'a' * i}') == {i}\n" for i in range(12)) + "```"
+    rec["seed"] += 1
+    store.write_atomic(p, rec)
+    # A second copy of a record (same round, task, kind) is a duplicate.
+    dup = store.read(store.gen_path(out, 1, "Toy/1", "solution"))
+    assert dup
+    store.write_atomic(out / "gen" / "r1" / "extra" / "solution.json", dup)
+    bad = report.integrity(out)
+    assert bad["by_kind"]["tests_a"]["valid_asserts_over_10_dropped"] == 2
+    assert bad["wrong_seed"] == 1 and bad["gen_duplicates"] == 1
+    # The breakdown only counts units whose ground truth is known; every split key is well-formed.
+    bd = report.breakdown(out)
+    assert all(len(key.split("|")) == 3 for key in bd["plus_A"])
+    assert bd["ground_truth_disagreements"] == []
+
+
+def test_per_assert_analysis_counts_wrong_asserts_and_flags_mismatches(tmp_path: Path) -> None:
+    from evaluation.self_test import asserts, report
+
+    out = tmp_path / "run"
+    assert run.main(_args(out, "--rounds", "1"), chat=_fake_chat([]), scorer=_fake_scorer([])) == 0
+    # Toy/0 tests_a: 3 asserts, 1 marked wrong; Toy/1 tests_a: 3 asserts, 3 wrong.
+    for tid, ep, bad in (("Toy/0", "count_vowels", 1), ("Toy/1", "clamp", 3)):
+        p = store.gen_path(out, 1, tid, "tests_a")
+        rec = store.read(p)
+        assert rec
+        rec["reply"] = "```python\n" + "".join(
+            f"assert {ep}('{'BAD' if i < bad else 'ok'}{i}') == {i}\n" for i in range(3)) + "```"
+        store.write_atomic(p, rec)
+    # Suite-level canonical result for Toy/0 says PASS, which its wrong assert contradicts.
+    store.write_atomic(store.score_path(out, 1, "Toy/0", "a_canon"),
+                       {"round": 1, "task_id": "Toy/0", "job": "a_canon", "status": "PASS"})
+    man, gen, score = report.load(out)
+
+    def scorer(code: str, suite: dict[str, Any], *a: Any, **k: Any) -> Any:
+        assert code == canonical_code(TOYS[next(t for t in TOYS if TOYS[t]["entry_point"] == suite["entry_point"])])
+        return SimpleNamespace(status="FAIL" if "BAD" in suite["test"] else "PASS", detail="x")
+
+    dest = tmp_path / "asserts"
+    recs = asserts.run_per_assert(gen, {t: TOYS[t] for t in TOYS}, dest, workers=2, scorer=scorer)
+    assert len(recs) == len(asserts.load(dest)) == sum(len(s["asserts"]) for s in asserts.suites(gen, report.entry_points(man)))
+    # Resume keeps finished records: a scorer that would fail every call is never asked.
+    asserts.run_per_assert(gen, {t: TOYS[t] for t in TOYS}, dest, workers=2,
+                           scorer=lambda *a, **k: pytest.fail("rescored a saved assert"))
+    s = asserts.summarize(metrics.units_from_records(gen, score, report.entry_points(man)), asserts.load(dest))
+    assert s["A"]["asserts_wrong"] == 4
+    assert s["A"]["wrong_asserts_per_suite"]["1"] == 1 and s["A"]["wrong_asserts_per_suite"]["3+"] == 1
+    assert s["A"]["valid_without_their_single_wrong_assert"] == 1
+    assert s["A"]["suite_vs_per_assert_mismatches"] == ["Toy/0 (suite PASS, wrong asserts 1)"]
+    assert s["A"]["suites_without_suite_level_score"] == 1
+    # Recheck: only the 4 failing asserts go to the second reference; here it passes the 'BAD0' ones.
+    seen: list[str] = []
+
+    def plus_scorer(code: str, suite: dict[str, Any], *a: Any, **k: Any) -> Any:
+        seen.append(suite["test"])
+        return SimpleNamespace(status="PASS" if "BAD0" in suite["test"] else "FAIL", detail="")
+
+    rc = asserts.recheck_with_plus_canonical(asserts.load(dest), {t: TOYS[t] for t in TOYS}, dest, 2, plus_scorer)
+    assert len(seen) == len(rc) == 4 and sum(r["plus_canonical_status"] == "PASS" for r in rc) == 2
+    # Charts build from the same saved data and carry the per-suite numbers.
+    from evaluation.self_test import charts
+
+    data = charts.build(out, dest, tmp_path / "img")
+    assert data["wrong_asserts_per_suite"]["A"] == [s["A"]["wrong_asserts_per_suite"][b] for b in ("0", "1", "2", "3+")]
+    assert (tmp_path / "img" / "verdicts.svg").read_text().startswith("<svg")
+
+
+def test_audit_sample_is_seeded_and_probe_only_takes_whitelisted_asserts() -> None:
+    from evaluation.self_test import asserts
+
+    units = [{"task_id": f"HumanEval/{i}", "A_canon": "FAIL" if i % 2 else "PASS", "B_canon": "FAIL"}
+             for i in range(60)]
+    first = asserts.audit_sample(units, 15)
+    assert first == asserts.audit_sample(units, 15) and len(first) == 30
+    assert all(int(t.split("/")[1]) % 2 for t, k in first if k == "A")
+    with pytest.raises(ValueError):
+        asserts.probe_source("assert f(__import__('os')) == 1", "f")
+    src = asserts.probe_source("assert f(2) == 3", "f")
+    assert "repr(f(2))" in src and "AUDIT" in src
+
+
+@needs_sandbox
+def test_probe_reports_canonical_output_from_the_sandbox() -> None:
+    from evaluation.self_test import asserts
+
+    detail = asserts.probe(TOYS["Toy/0"], "assert count_vowels('Python3.8') == 2")
+    assert "(\"count_vowels('Python3.8')\", '1')" in detail
