@@ -1,8 +1,16 @@
 """Independent Verification Pipeline executing the 8 required deterministic checks."""
 import re
+import shlex
+import subprocess
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
+from code_engine.import_shadowing import ShadowChecker
+from code_engine.patch_validator import (
+    HARNESS_CONTROL_FILES,
+    HARNESS_CONTROL_SUFFIXES,
+    SAFE_PATH_COMPONENT,
+)
 from verification_engine.models import CheckName, CheckResult, CheckStatus, VerificationReport
 from verification_engine.sandbox_runner import SandboxRunner
 from verification_engine.static_checks import (
@@ -11,6 +19,49 @@ from verification_engine.static_checks import (
     run_import_resolution_check,
     run_syntax_check,
 )
+
+
+def _unsafe_target_files(target_files: list[str] | None) -> list[str]:
+    """Returns target paths that are not safe to pass to the sandbox shell (fail closed).
+
+    Uses the same component allowlist and harness-control denylist as the patch boundary,
+    because target paths are interpolated into the sandbox shell command.
+    """
+    unsafe: list[str] = []
+    for t in target_files or []:
+        if not isinstance(t, str) or not t.strip():
+            unsafe.append(repr(t))
+            continue
+        parts = PurePosixPath(t).parts
+        if t.startswith("/") or not parts or any(
+            part == ".." or not SAFE_PATH_COMPONENT.match(part) for part in parts
+        ):
+            unsafe.append(t)
+            continue
+        base = parts[-1].lower()
+        if base in HARNESS_CONTROL_FILES or base.endswith(HARNESS_CONTROL_SUFFIXES):
+            unsafe.append(t)
+    return unsafe
+
+
+def _new_files_in_worktree(wt: Path) -> list[str]:
+    """Untracked and added-vs-HEAD files in a git worktree ([] when not a git work tree)."""
+    out: list[str] = []
+    for cmd in (["ls-files", "--others", "--exclude-standard"],
+                ["diff", "--name-only", "--diff-filter=A", "HEAD"]):
+        try:
+            res = subprocess.run(["git", "-C", str(wt), *cmd], capture_output=True, text=True,
+                                 check=False, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if res.returncode == 0:
+            out.extend(line for line in res.stdout.splitlines() if line)
+    return out
+
+
+def _sandbox_path(rel: str) -> str:
+    """Maps a validated relative path to a shell-quoted path inside the sandbox copy."""
+    return shlex.quote(f"/tmp/work/{PurePosixPath(rel).as_posix()}")
 
 
 class VerificationPipeline:
@@ -30,6 +81,38 @@ class VerificationPipeline:
         total_start = time.perf_counter()
         checks: dict[str, CheckResult] = {}
         wt = Path(worktree_path).resolve()
+
+        # Phase 0: Refuse unsafe target paths before anything reaches a shell (fail closed)
+        unsafe = _unsafe_target_files(target_files)
+        if unsafe:
+            checks[CheckName.AST_STRUCTURE.value] = CheckResult(
+                name=CheckName.AST_STRUCTURE.value,
+                status=CheckStatus.FAILED,
+                exit_code=126,
+                stderr=f"Unsafe target file path(s) rejected: {unsafe}",
+                diagnostic=(
+                    "Verification refused: target file paths contain characters outside "
+                    f"[A-Za-z0-9_.-] or traversal components: {unsafe}"
+                ),
+            )
+            return self._build_report(task_id, checks, total_start)
+
+        # Phase 0b: Refuse import shadowing before any code runs (same policy as PatchValidator).
+        # Covers target files and every file that is new relative to the worktree's HEAD.
+        candidates = sorted(set(target_files or []) | set(_new_files_in_worktree(wt)))
+        shadow = ShadowChecker.for_repo(wt).check_paths(candidates) if candidates else []
+        if shadow:
+            detail = "; ".join(str(v) for v in shadow)
+            checks[CheckName.AST_STRUCTURE.value] = CheckResult(
+                name=CheckName.AST_STRUCTURE.value,
+                status=CheckStatus.FAILED,
+                exit_code=126,
+                stderr=f"Import shadowing rejected: {detail}",
+                diagnostic=f"Verification refused: generated files shadow real modules: {detail}",
+                metadata={"rejection": "import_shadowing",
+                          "violations": [v.__dict__ for v in shadow]},
+            )
+            return self._build_report(task_id, checks, total_start)
 
         # Phase 1: Local Static & AST Checks
         # 1. Syntax Validation
@@ -53,7 +136,7 @@ class VerificationPipeline:
         # Format scoped target arguments if target_files provided
         target_args = ""
         if target_files:
-            target_args = " ".join(f"/tmp/work/{Path(t).as_posix()}" for t in target_files)
+            target_args = " ".join(_sandbox_path(t) for t in target_files)
 
         # Phase 2: Secure Sandbox Static Analysis & Security Scans
         # 4. Ruff
@@ -74,7 +157,7 @@ class VerificationPipeline:
 
         # 6. Bandit SAST Security Scan
         non_test_targets = [
-            f"/tmp/work/{Path(t).as_posix()}" for t in (target_files or [])
+            _sandbox_path(t) for t in (target_files or [])
             if not Path(t).name.startswith("test_") and not Path(t).name.endswith("_test.py")
         ]
         if target_files and not non_test_targets:
@@ -100,7 +183,7 @@ class VerificationPipeline:
         # Phase 3: Sandboxed Execution & Testing
         # 7. Pytest
         test_targets = [
-            f"/tmp/work/{Path(t).as_posix()}" for t in (target_files or [])
+            _sandbox_path(t) for t in (target_files or [])
             if Path(t).name.startswith("test_") or Path(t).name.endswith("_test.py")
         ]
         pytest_target = " ".join(test_targets) if test_targets else "/tmp/work"
@@ -156,41 +239,69 @@ class VerificationPipeline:
             primary_res = checks.get(primary_fail_name)
             raw_diag = primary_res.diagnostic if primary_res else "Verification failed"
 
-            # Categorize failure for error_analyzer and repair_agent
-            category_map = {
-                CheckName.SYNTAX.value: "SYNTAX_ERROR",
-                CheckName.AST_STRUCTURE.value: "SECURITY_ERROR",
-                CheckName.IMPORT_RESOLUTION.value: "IMPORT_ERROR",
-                CheckName.RUFF.value: "SYNTAX_ERROR",
-                CheckName.MYPY.value: "TYPE_ERROR",
-                CheckName.BANDIT.value: "SECURITY_ERROR",
-                CheckName.PYTEST.value: "ASSERTION_FAILURE",
-                CheckName.DEPENDENCY_SECURITY.value: "SECURITY_ERROR"
+            # Prioritize Docker / container infrastructure errors over code categories
+            infra_causes = {
+                name: res.metadata["infra_cause"]
+                for name, res in checks.items()
+                if res.status == CheckStatus.FAILED and isinstance(res.metadata, dict) and res.metadata.get("infra_cause")
             }
-            cat = category_map.get(primary_fail_name, "RUNTIME_ERROR")
-
-            # Extract failing pytest test function names if applicable
-            failing_tests = []
-            if primary_fail_name == CheckName.PYTEST.value and primary_res:
-                failing_tests = re.findall(r"FAILED\s+[^\s:]+::([a-zA-Z0-9_]+)", primary_res.stdout or primary_res.stderr)
-
-            guidance_map = {
-                "SYNTAX_ERROR": "Fix syntax/indentation errors. Validate proper colon usage and matching parentheses.",
-                "IMPORT_ERROR": "Ensure all imported symbols exist in module.py and are exported. Use standard library modules only.",
-                "TYPE_ERROR": "Ensure return types and parameter annotations match mypy strict checking.",
-                "SECURITY_ERROR": "Eliminate forbidden functions (eval/exec) and hardcoded secrets.",
-                "ASSERTION_FAILURE": "Carefully trace logic and boundary conditions asserted in the failing unit tests.",
-                "RUNTIME_ERROR": "Inspect traceback carefully and eliminate unexpected exceptions."
+            cleanup_failures = {
+                name: res.metadata.get("cleanup_error")
+                for name, res in checks.items()
+                if isinstance(res.metadata, dict) and res.metadata.get("cleanup_status") == "failed"
             }
+
+            failing_tests: list[str] = []
+            if infra_causes:
+                infra_check_name = next(iter(infra_causes))
+                infra_res = checks[infra_check_name]
+                infra_cause = infra_causes[infra_check_name]
+                cat = "INFRASTRUCTURE_ERROR"
+                primary_fail_name = infra_check_name
+                raw_diag = (infra_res.diagnostic if infra_res else None) or raw_diag
+                guidance = (
+                    f"Docker verifier infrastructure error ({infra_cause}). "
+                    "Verify Docker daemon health, hydrameda-verifier:latest image, and container permissions."
+                )
+            else:
+                # Categorize failure for error_analyzer and repair_agent
+                category_map = {
+                    CheckName.SYNTAX.value: "SYNTAX_ERROR",
+                    CheckName.AST_STRUCTURE.value: "SECURITY_ERROR",
+                    CheckName.IMPORT_RESOLUTION.value: "IMPORT_ERROR",
+                    CheckName.RUFF.value: "SYNTAX_ERROR",
+                    CheckName.MYPY.value: "TYPE_ERROR",
+                    CheckName.BANDIT.value: "SECURITY_ERROR",
+                    CheckName.PYTEST.value: "ASSERTION_FAILURE",
+                    CheckName.DEPENDENCY_SECURITY.value: "SECURITY_ERROR"
+                }
+                cat = category_map.get(primary_fail_name, "RUNTIME_ERROR")
+
+                # Extract failing pytest test function names if applicable
+                if primary_fail_name == CheckName.PYTEST.value and primary_res:
+                    failing_tests = re.findall(r"FAILED\s+[^\s:]+::([a-zA-Z0-9_]+)", primary_res.stdout or primary_res.stderr)
+
+                guidance_map = {
+                    "SYNTAX_ERROR": "Fix syntax/indentation errors. Validate proper colon usage and matching parentheses.",
+                    "IMPORT_ERROR": "Ensure all imported symbols exist in module.py and are exported. Use standard library modules only.",
+                    "TYPE_ERROR": "Ensure return types and parameter annotations match mypy strict checking.",
+                    "SECURITY_ERROR": "Eliminate forbidden functions (eval/exec) and hardcoded secrets.",
+                    "ASSERTION_FAILURE": "Carefully trace logic and boundary conditions asserted in the failing unit tests.",
+                    "RUNTIME_ERROR": "Inspect traceback carefully and eliminate unexpected exceptions."
+                }
+                guidance = guidance_map.get(cat, "Resolve verification errors while preserving working code.")
+                infra_cause = None
 
             diagnostics = {
                 "failed_check": primary_fail_name,
                 "category": cat,
                 "diagnostic": raw_diag,
                 "failing_tests": failing_tests,
-                "actionable_guidance": guidance_map.get(cat, "Resolve verification errors while preserving working code."),
+                "actionable_guidance": guidance,
                 "failed_checks_list": failed_checks,
-                "skipped_checks_list": skipped_checks
+                "skipped_checks_list": skipped_checks,
+                "infra_cause": infra_cause,
+                "cleanup_failures": cleanup_failures,
             }
 
         return VerificationReport(

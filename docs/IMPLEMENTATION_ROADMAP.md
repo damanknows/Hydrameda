@@ -122,7 +122,7 @@ Do not remove auto-commit itself; gate it.
 
 **File:** `/home/daman/hydrameda/langgraph_engine/graph.py` (`node_spec_researcher` + `node_code_builder` prompts), Bandit path in verifier
 
-**Current:** Spec and coder prompts mandate `module.py` / `test_module.py`. Healer and Bandit assume those names. RepoBench-style packages cannot be expressed.
+**Current:** Spec and coder prompts mandate `module.py` / `test_module.py`. Healer and Bandit assume those names. Multi-module packages (as in the custom repo tasks or the published RepoBench) cannot be expressed.
 
 **Recommended (incremental, keep default):**
 

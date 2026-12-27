@@ -25,6 +25,17 @@ class CheckName(str, Enum):
     DEPENDENCY_SECURITY = "dependency_security"
 
 
+class InfraErrorCategory(str, Enum):
+    """Sub-classifications for Docker/container infrastructure failures."""
+    DOCKER_DAEMON_UNAVAILABLE = "DOCKER_DAEMON_UNAVAILABLE"
+    VERIFIER_IMAGE_MISSING = "VERIFIER_IMAGE_MISSING"
+    CONTAINER_STARTUP_FAILED = "CONTAINER_STARTUP_FAILED"
+    CONTAINER_PERMISSION_OR_RUNTIME_ERROR = "CONTAINER_PERMISSION_OR_RUNTIME_ERROR"
+    RESOURCE_EXHAUSTION = "RESOURCE_EXHAUSTION"
+    VERIFICATION_TIMEOUT = "VERIFICATION_TIMEOUT"
+    UNKNOWN_INFRASTRUCTURE_CAUSE = "UNKNOWN_INFRASTRUCTURE_CAUSE"
+
+
 @dataclass
 class CheckResult:
     """Detailed result of a single verification check."""

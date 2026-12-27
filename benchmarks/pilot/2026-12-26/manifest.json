@@ -1,0 +1,51 @@
+{
+  "created": "2026-12-26T15:00:02Z",
+  "hydrameda": {
+    "commit": "bbfaf9dfa1a8f6a96ac9bad2c46da8331244b253",
+    "dirty": false
+  },
+  "dataset": {
+    "path": "/home/daman/hydrameda/benchmarks/official/humaneval/HumanEval.jsonl.gz",
+    "sha256": "b796127e635a67f93fb35c04f4cb03cf06f38c8072ee7cee8833d7bee06979ef"
+  },
+  "model": "cerebras/gpt-oss-120b",
+  "price": {
+    "model": "cerebras/gpt-oss-120b",
+    "input_per_m": 0.35,
+    "output_per_m": 0.75,
+    "max_context": 65000,
+    "source_url": "https://inference-docs.cerebras.ai/models/openai-oss",
+    "checked": "2026-12-26"
+  },
+  "settings": {
+    "temperature": 0.1,
+    "timeout": 120.0
+  },
+  "fallback": "disabled (one model for every role)",
+  "coder_backend": "llm",
+  "cap_usd": 0.99,
+  "seed": 20261226,
+  "sample": 10,
+  "modes": [
+    "hydrameda",
+    "baseline"
+  ],
+  "task_ids": [
+    "HumanEval/19",
+    "HumanEval/25",
+    "HumanEval/28",
+    "HumanEval/40",
+    "HumanEval/52",
+    "HumanEval/76",
+    "HumanEval/96",
+    "HumanEval/103",
+    "HumanEval/110",
+    "HumanEval/133"
+  ],
+  "test_hooks": false,
+  "secondary": {
+    "name": "HumanEval+ (EvalPlus v0.1.10, OriginFmt)",
+    "path": "/home/daman/hydrameda/benchmarks/official/humanevalplus/HumanEvalPlus-OriginFmt.jsonl.gz",
+    "sha256": "daa7661c8189924068069b0872a440b491edb60f8bdf431d5957adc88d18bae5"
+  }
+}

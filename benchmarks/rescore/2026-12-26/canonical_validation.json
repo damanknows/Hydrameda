@@ -1,0 +1,1974 @@
+{
+ "dataset_sha256": "b796127e635a67f93fb35c04f4cb03cf06f38c8072ee7cee8833d7bee06979ef",
+ "results": {
+  "HumanEval/0": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.034,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.034,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/1": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.029,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.029,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/10": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.192,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.192,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/100": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/101": {
+   "calls": 6,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 6,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/102": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.024,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.024,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/103": {
+   "calls": 12,
+   "detail": "official check() passed",
+   "duration_s": 0.025,
+   "raw": {
+    "calls": 12,
+    "detail": "official check() passed",
+    "duration_s": 0.025,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/104": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.018,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.018,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/105": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/106": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/107": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/108": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/109": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/11": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.227,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.227,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/110": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.017,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.017,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/111": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.023,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.023,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/112": {
+   "calls": 9,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 9,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/113": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/114": {
+   "calls": 12,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 12,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/115": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/116": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/117": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/118": {
+   "calls": 13,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 13,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/119": {
+   "calls": 12,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 12,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/12": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/120": {
+   "calls": 11,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 11,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/121": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.027,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.027,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/122": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/123": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/124": {
+   "calls": 16,
+   "detail": "official check() passed",
+   "duration_s": 0.018,
+   "raw": {
+    "calls": 16,
+    "detail": "official check() passed",
+    "duration_s": 0.018,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/125": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.018,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.018,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/126": {
+   "calls": 13,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 13,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/127": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.026,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.026,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/128": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/129": {
+   "calls": 11,
+   "detail": "official check() passed",
+   "duration_s": 0.024,
+   "raw": {
+    "calls": 11,
+    "detail": "official check() passed",
+    "duration_s": 0.024,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/13": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/130": {
+   "calls": 10,
+   "detail": "official check() passed",
+   "duration_s": 0.025,
+   "raw": {
+    "calls": 10,
+    "detail": "official check() passed",
+    "duration_s": 0.025,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/131": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/132": {
+   "calls": 14,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 14,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/133": {
+   "calls": 12,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 12,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/134": {
+   "calls": 10,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 10,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/135": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.016,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.016,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/136": {
+   "calls": 11,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 11,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/137": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.023,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.023,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/138": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/139": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/14": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.023,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.023,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/140": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.023,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.023,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/141": {
+   "calls": 26,
+   "detail": "official check() passed",
+   "duration_s": 0.027,
+   "raw": {
+    "calls": 26,
+    "detail": "official check() passed",
+    "duration_s": 0.027,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/142": {
+   "calls": 11,
+   "detail": "official check() passed",
+   "duration_s": 0.018,
+   "raw": {
+    "calls": 11,
+    "detail": "official check() passed",
+    "duration_s": 0.018,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/143": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/144": {
+   "calls": 13,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 13,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/145": {
+   "calls": 6,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 6,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/146": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/147": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.04,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.04,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/148": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.023,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.023,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/149": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.025,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.025,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/15": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/150": {
+   "calls": 10,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 10,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/151": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/152": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/153": {
+   "calls": 9,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 9,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/154": {
+   "calls": 6,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 6,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/155": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.025,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.025,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/156": {
+   "calls": 14,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 14,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/157": {
+   "calls": 11,
+   "detail": "official check() passed",
+   "duration_s": 0.023,
+   "raw": {
+    "calls": 11,
+    "detail": "official check() passed",
+    "duration_s": 0.023,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/158": {
+   "calls": 10,
+   "detail": "official check() passed",
+   "duration_s": 0.025,
+   "raw": {
+    "calls": 10,
+    "detail": "official check() passed",
+    "duration_s": 0.025,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/159": {
+   "calls": 6,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 6,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/16": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/160": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.023,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.023,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/161": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/162": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/163": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.016,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.016,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/17": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.025,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.025,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/18": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.018,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.018,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/19": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.027,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.027,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/2": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.016,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.016,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/20": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.024,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.024,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/21": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.026,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.026,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/22": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.025,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.025,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/23": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/24": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/25": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.029,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.029,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/26": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/27": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.018,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.018,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/28": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.032,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.032,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/29": {
+   "calls": 2,
+   "detail": "official check() passed",
+   "duration_s": 0.033,
+   "raw": {
+    "calls": 2,
+    "detail": "official check() passed",
+    "duration_s": 0.033,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/3": {
+   "calls": 6,
+   "detail": "official check() passed",
+   "duration_s": 0.025,
+   "raw": {
+    "calls": 6,
+    "detail": "official check() passed",
+    "duration_s": 0.025,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/30": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/31": {
+   "calls": 13,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 13,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/32": {
+   "calls": 100,
+   "detail": "official check() passed",
+   "duration_s": 0.034,
+   "raw": {
+    "calls": 100,
+    "detail": "official check() passed",
+    "duration_s": 0.034,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/33": {
+   "calls": 10,
+   "detail": "official check() passed",
+   "duration_s": 0.018,
+   "raw": {
+    "calls": 10,
+    "detail": "official check() passed",
+    "duration_s": 0.018,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/34": {
+   "calls": 1,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 1,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/35": {
+   "calls": 2,
+   "detail": "official check() passed",
+   "duration_s": 0.017,
+   "raw": {
+    "calls": 2,
+    "detail": "official check() passed",
+    "duration_s": 0.017,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/36": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.029,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.029,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/37": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/38": {
+   "calls": 100,
+   "detail": "official check() passed",
+   "duration_s": 0.023,
+   "raw": {
+    "calls": 100,
+    "detail": "official check() passed",
+    "duration_s": 0.023,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/39": {
+   "calls": 10,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 10,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/4": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.028,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.028,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/40": {
+   "calls": 9,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 9,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/41": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/42": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.024,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.024,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/43": {
+   "calls": 9,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 9,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/44": {
+   "calls": 12,
+   "detail": "official check() passed",
+   "duration_s": 0.028,
+   "raw": {
+    "calls": 12,
+    "detail": "official check() passed",
+    "duration_s": 0.028,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/45": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.017,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.017,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/46": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/47": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.018,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.018,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/48": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/49": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/5": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.03,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.03,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/50": {
+   "calls": 100,
+   "detail": "official check() passed",
+   "duration_s": 0.027,
+   "raw": {
+    "calls": 100,
+    "detail": "official check() passed",
+    "duration_s": 0.027,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/51": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.018,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.018,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/52": {
+   "calls": 6,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 6,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/53": {
+   "calls": 105,
+   "detail": "official check() passed",
+   "duration_s": 0.025,
+   "raw": {
+    "calls": 105,
+    "detail": "official check() passed",
+    "duration_s": 0.025,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/54": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/55": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.026,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.026,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/56": {
+   "calls": 12,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 12,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/57": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.025,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.025,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/58": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.017,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.017,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/59": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.023,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.023,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/6": {
+   "calls": 3,
+   "detail": "official check() passed",
+   "duration_s": 0.218,
+   "raw": {
+    "calls": 3,
+    "detail": "official check() passed",
+    "duration_s": 0.218,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/60": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/61": {
+   "calls": 12,
+   "detail": "official check() passed",
+   "duration_s": 0.024,
+   "raw": {
+    "calls": 12,
+    "detail": "official check() passed",
+    "duration_s": 0.024,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/62": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/63": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.023,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.023,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/64": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/65": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/66": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/67": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.198,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.198,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/68": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.192,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.192,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/69": {
+   "calls": 25,
+   "detail": "official check() passed",
+   "duration_s": 0.028,
+   "raw": {
+    "calls": 25,
+    "detail": "official check() passed",
+    "duration_s": 0.028,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/7": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.222,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.222,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/70": {
+   "calls": 9,
+   "detail": "official check() passed",
+   "duration_s": 0.017,
+   "raw": {
+    "calls": 9,
+    "detail": "official check() passed",
+    "duration_s": 0.017,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/71": {
+   "calls": 9,
+   "detail": "official check() passed",
+   "duration_s": 0.018,
+   "raw": {
+    "calls": 9,
+    "detail": "official check() passed",
+    "duration_s": 0.018,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/72": {
+   "calls": 6,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 6,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/73": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/74": {
+   "calls": 9,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 9,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/75": {
+   "calls": 10,
+   "detail": "official check() passed",
+   "duration_s": 0.149,
+   "raw": {
+    "calls": 10,
+    "detail": "official check() passed",
+    "duration_s": 0.149,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/76": {
+   "calls": 10,
+   "detail": "official check() passed",
+   "duration_s": 0.024,
+   "raw": {
+    "calls": 10,
+    "detail": "official check() passed",
+    "duration_s": 0.024,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/77": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.027,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.027,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/78": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.03,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.03,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/79": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.024,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.024,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/8": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.251,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.251,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/80": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/81": {
+   "calls": 6,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 6,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/82": {
+   "calls": 16,
+   "detail": "official check() passed",
+   "duration_s": 0.023,
+   "raw": {
+    "calls": 16,
+    "detail": "official check() passed",
+    "duration_s": 0.023,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/83": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.027,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.027,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/84": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.017,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.017,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/85": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/86": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/87": {
+   "calls": 6,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 6,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/88": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/89": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.024,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.024,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/9": {
+   "calls": 4,
+   "detail": "official check() passed",
+   "duration_s": 0.215,
+   "raw": {
+    "calls": 4,
+    "detail": "official check() passed",
+    "duration_s": 0.215,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/90": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.03,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.03,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/91": {
+   "calls": 6,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 6,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/92": {
+   "calls": 10,
+   "detail": "official check() passed",
+   "duration_s": 0.028,
+   "raw": {
+    "calls": 10,
+    "detail": "official check() passed",
+    "duration_s": 0.028,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/93": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.025,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.025,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/94": {
+   "calls": 9,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 9,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/95": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.022,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.022,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/96": {
+   "calls": 10,
+   "detail": "official check() passed",
+   "duration_s": 0.02,
+   "raw": {
+    "calls": 10,
+    "detail": "official check() passed",
+    "duration_s": 0.02,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/97": {
+   "calls": 8,
+   "detail": "official check() passed",
+   "duration_s": 0.021,
+   "raw": {
+    "calls": 8,
+    "detail": "official check() passed",
+    "duration_s": 0.021,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/98": {
+   "calls": 7,
+   "detail": "official check() passed",
+   "duration_s": 0.019,
+   "raw": {
+    "calls": 7,
+    "detail": "official check() passed",
+    "duration_s": 0.019,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  },
+  "HumanEval/99": {
+   "calls": 5,
+   "detail": "official check() passed",
+   "duration_s": 0.025,
+   "raw": {
+    "calls": 5,
+    "detail": "official check() passed",
+    "duration_s": 0.025,
+    "status": "PASS"
+   },
+   "status": "PASS"
+  }
+ },
+ "scorer": "evaluation/humaneval_official.py"
+}

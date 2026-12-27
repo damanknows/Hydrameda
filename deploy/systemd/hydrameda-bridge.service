@@ -1,0 +1,36 @@
+# Hermes/n8n -> Hydrameda bridge, as a systemd *user* service.
+# Install (not enabled automatically): see docs/N8N_BRIDGE_SETUP.md section "Run as a service".
+#
+# Secrets: HYDRAMEDA_BRIDGE_TOKEN is read from ~/.config/hydrameda/secrets.env (mode 0600).
+# The n8n webhook token in the same file is removed from the bridge's environment;
+# the bridge does not need it. Provider keys are read by the pipeline from the repo .env.
+
+[Unit]
+Description=Hydrameda Hermes bridge (n8n -> Hydrameda, Docker gateway bind)
+Documentation=file://%h/hydrameda/docs/N8N_BRIDGE_SETUP.md
+# User units cannot order against the system docker.service; ExecStartPre waits
+# for the gateway address instead, and Restart= covers Docker starting late.
+StartLimitIntervalSec=600
+StartLimitBurst=10
+
+[Service]
+Type=simple
+WorkingDirectory=%h/hydrameda
+EnvironmentFile=%h/.config/hydrameda/secrets.env
+UnsetEnvironment=HYDRAMEDA_TRIGGER_TOKEN
+Environment=HYDRAMEDA_ROOT=%h/hydrameda
+Environment=HYDRAMEDA_BRIDGE_BIND=172.17.0.1
+Environment=HYDRAMEDA_BRIDGE_ALLOWED_CLIENTS=172.18.0.0/16
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=%h/hydrameda/deploy/systemd/wait-for-docker-gateway.sh 172.17.0.1 120
+ExecStart=%h/hydrameda/.venv/bin/python %h/hydrameda/langgraph_engine/hermes_bridge.py
+# Exit code 2 = configuration refused (e.g. missing/short token, wildcard bind):
+# do not restart-loop on a config error.
+RestartPreventExitStatus=2
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

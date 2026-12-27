@@ -11,7 +11,7 @@ Decomposed 12-Node Architecture:
  6. task_router        - Routes between isolated execution and cancellation
  7. worktree_builder   - Provisions isolated Git worktree branch
  8. code_builder       - Generates module & test code with deterministic import healing
- 9. sandbox_verifier   - Rootless Docker verification (Ruff + Mypy + Bandit + Pytest)
+ 9. sandbox_verifier   - Docker verification, non-root container on a root dockerd (Ruff + Mypy + Bandit + Pytest)
 10. error_analyzer     - Neuro-symbolic failure diagnosis & test traceback extraction
 11. repair_agent       - Targeted self-healing repair loop (maximum 3 attempts)
 12. consolidator       - Memory persistence, Git commit, Obsidian report & LanceDB sync
@@ -152,6 +152,49 @@ def set_llm_handler(handler):
 def set_verifier_handler(handler):
     global _VERIFIER_HANDLER
     _VERIFIER_HANDLER = handler
+
+
+# OpenCode coding backend (docs/OPENCODE_ADAPTER_PLAN.md). Off unless HYDRAMEDA_CODER_BACKEND=opencode.
+CODER_BACKENDS = ("llm", "opencode")
+_OPENCODE_ADAPTER_FACTORY = None
+
+
+def set_opencode_adapter_factory(factory):
+    """Overrides how the OpenCode adapter is built (tests inject a fake-backed adapter)."""
+    global _OPENCODE_ADAPTER_FACTORY
+    _OPENCODE_ADAPTER_FACTORY = factory
+
+
+def _coder_backend() -> str:
+    backend = os.getenv("HYDRAMEDA_CODER_BACKEND", "llm").strip().lower() or "llm"
+    if backend not in CODER_BACKENDS:
+        raise ValueError(f"Unknown HYDRAMEDA_CODER_BACKEND '{backend}' (allowed: {', '.join(CODER_BACKENDS)})")
+    return backend
+
+
+def _generate_with_opencode(state: "HydramedaState", node: str) -> tuple[dict[str, str], str]:
+    """Runs OpenCode in its sandbox; returns proposed files. Output is untrusted input: the caller
+    still routes it through PatchEngine, VerificationPipeline, approval and SafeConsolidator."""
+    from code_engine.opencode_adapter import AdapterConfig, OpenCodeAdapter, OpenCodeRequest
+
+    wt_str = state.get("worktree_path", "")
+    wt = Path(wt_str).resolve() if wt_str and wt_str.strip() else None
+    if wt is None or not wt.exists() or wt == Path.cwd().resolve():
+        raise ValueError("OpenCode backend requires an isolated task worktree")
+    adapter = _OPENCODE_ADAPTER_FACTORY() if _OPENCODE_ADAPTER_FACTORY else OpenCodeAdapter(AdapterConfig.from_env())
+    result = adapter.run(OpenCodeRequest(task_id=state.get("task_id", "task"), base_worktree=wt,
+                                         prompt=state.get("optimized_prompt", "")))
+    state["opencode_result"] = {
+        "status": result.status, "detail": result.detail, "exit_code": result.exit_code,
+        "rejected_paths": result.rejected_paths, "duration_s": result.duration_s,
+        "agent_claims": result.agent_claims, "model_requests": len(result.model_log),
+        "files": [c["file_path"] for c in result.changes],
+    }
+    log_event(state, node, "INFO" if result.status == "OK" else "ERROR",
+              f"OpenCode adapter: {result.status} ({result.detail or 'ok'})", state["opencode_result"])
+    if result.status != "OK":
+        raise ValueError(f"OpenCode adapter {result.status}: {result.detail}")
+    return {c["file_path"]: c["proposed_content"] for c in result.changes}, f"opencode:{adapter.cfg.model_ref}"
 
 
 def call_llm(model_group: str, prompt: str, max_tokens: int = 4096) -> tuple[str, str]:
@@ -357,6 +400,7 @@ class HydramedaState(TypedDict, total=False):
     extracted_skills: list[dict[str, Any]]
     extracted_lessons: list[dict[str, Any]]
     experience_extraction_status: str        # "COMPLETED" | "SKIPPED" | "FAILED"
+    opencode_result: dict[str, Any]          # adapter summary (status, detail, files); no file contents
 
 
 
@@ -1101,13 +1145,16 @@ def node_code_builder(state: HydramedaState) -> HydramedaState:
     Outputs: current_files, target_files, repair_count (initialized to 0)
     """
     node = "code_builder"
-    log_event(state, node, "INFO", "Generating production code & unit tests via hybrid-coder...")
     try:
-        raw_content, used_model = call_llm(ModelRole.CODER.value, state.get("optimized_prompt", ""), max_tokens=8192)
-
-        extracted = extract_files_from_response(raw_content)
-        if not extracted:
-            raise ValueError(f"Could not parse <file> tags from Builder Output. Raw snippet: {raw_content[:200]}")
+        if _coder_backend() == "opencode":
+            log_event(state, node, "INFO", "Generating code via OpenCode adapter (sandboxed)...")
+            extracted, used_model = _generate_with_opencode(state, node)
+        else:
+            log_event(state, node, "INFO", "Generating production code & unit tests via hybrid-coder...")
+            raw_content, used_model = call_llm(ModelRole.CODER.value, state.get("optimized_prompt", ""), max_tokens=8192)
+            extracted = extract_files_from_response(raw_content)
+            if not extracted:
+                raise ValueError(f"Could not parse <file> tags from Builder Output. Raw snippet: {raw_content[:200]}")
 
         # Invariant: Never create fake dependency packages or unrelated stubs to make checks pass
         prohibited_stubs = ("litellm.py", "langgraph", "tree_sitter_language_pack", "pydantic", "pytest.py")
@@ -1537,7 +1584,8 @@ def node_consolidator(state: HydramedaState) -> HydramedaState:
         state["manifest_hash"] = manifest.manifest_hash
 
     tech_passed = (state.get("technical_verification_status") == "PASSED" or (state.get("status") == "PASSED" and state.get("verifier_exit_code") == 0))
-    semantic_passed = (state.get("semantic_compliance_status") in ("PASSED", "WARNING", None))
+    # Fail closed: a missing semantic compliance verdict is not a pass.
+    semantic_passed = (state.get("semantic_compliance_status") in ("PASSED", "WARNING"))
     is_verified = bool(tech_passed and semantic_passed and state.get("status") == "PASSED")
 
     if manifest and is_verified:
@@ -1856,6 +1904,14 @@ def route_after_worktree_builder(state: HydramedaState) -> str:
     return "code_builder"
 
 
+def route_after_code_builder(state: HydramedaState) -> str:
+    """Conditional edge after code_builder: a failed generation never reaches verification
+    (verifying an unchanged worktree would be meaningless); it is recorded by the consolidator."""
+    if state.get("error") or state.get("status") == "ERROR":
+        return "consolidator"
+    return "sandbox_verifier"
+
+
 def route_after_verifier(state: HydramedaState) -> str:
     """Conditional edge after sandbox_verifier: routes to success, repair, or max-fail.
 
@@ -1880,6 +1936,12 @@ def route_after_verifier(state: HydramedaState) -> str:
 # ============================================================================
 # Graph Construction
 # ============================================================================
+
+def default_state_db_path() -> Path:
+    """HYDRAMEDA_STATE_DB if set, else $HYDRAMEDA_ROOT/state.db (workflow checkpoints)."""
+    override = os.getenv("HYDRAMEDA_STATE_DB", "").strip()
+    return Path(override).expanduser() if override else HYDRAMEDA_ROOT / "state.db"
+
 
 def build_hydrameda_graph(checkpointer: Any | None = None, db_path: Path | None = None):
     """Builds and compiles the 15-node neuro-symbolic LangGraph engine."""
@@ -1940,7 +2002,14 @@ def build_hydrameda_graph(checkpointer: Any | None = None, db_path: Path | None 
             "consolidator": "consolidator"
         }
     )
-    workflow.add_edge("code_builder", "sandbox_verifier")
+    workflow.add_conditional_edges(
+        "code_builder",
+        route_after_code_builder,
+        {
+            "sandbox_verifier": "sandbox_verifier",
+            "consolidator": "consolidator"
+        }
+    )
 
     # Verification conditional edge (Success / Repair Loop / Max Retries)
     workflow.add_conditional_edges(
@@ -1962,7 +2031,7 @@ def build_hydrameda_graph(checkpointer: Any | None = None, db_path: Path | None 
 
     # Default persistent SQLite checkpointer
     if checkpointer is None:
-        target_db = db_path or (HYDRAMEDA_ROOT / "state.db")
+        target_db = db_path or default_state_db_path()
         conn = sqlite3.connect(str(target_db), check_same_thread=False)
         checkpointer = SqliteSaver(conn)
 

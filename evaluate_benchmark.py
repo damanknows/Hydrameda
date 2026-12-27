@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """
-Hydrameda Multi-Suite Empirical Benchmark Runner.
+Hydrameda Multi-Suite Empirical Benchmark Runner (LEGACY - do not use for reported results).
+
+DEPRECATED for HumanEval: use evaluation/bench_run.py. This runner decides pass/fail by grepping
+stdout ("status: PASSED"), runs every task in the live repository and shared vault/LanceDB/state,
+and its benchmarks/humaneval_full.jsonl prompts embed the official HumanEval tests, so the model
+sees the tests it is graded on. Kept for reproducing the historical runs only.
+See docs/BENCHMARK_VALIDITY.md and docs/EXPERIMENT_PROTOCOL.md.
 
 Methodology Notice:
 - Initial Success Rate (Zero-Shot Pass@1): Task passes independent verification on attempt 1 with 0 repairs.

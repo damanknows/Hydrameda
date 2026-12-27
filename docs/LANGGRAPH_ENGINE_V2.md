@@ -16,7 +16,7 @@ Key architectural improvements:
 - **Neuro-Symbolic Self-Healing Loop**: Specialized `error_analyzer` categorizes failures (syntax, imports, types, security, assertions), guiding the `repair_agent`.
 - **Bounded Cyclic Execution**: The self-healing loop is strictly hard-capped at a maximum of three repair attempts (`repair_count <= 3`), provably preventing infinite execution loops.
 - **Fail-Safe Security Isolation**: Verification failures cannot enter the success path. Git auto-commit occurs only on verified success (`status == "PASSED" and verifier_exit_code == 0`) with approved status.
-- **Rootless Sandbox Verification**: Strict container isolation with `--network none`, `--cap-drop ALL`, `--read-only`, and tmpfs memory limits.
+- **Hardened Docker Verification**: non-root container (UID 10001) on a root-owned dockerd (not rootless Docker), with `--network none`, `--cap-drop ALL`, `--read-only`, `no-new-privileges`, pids/memory/CPU limits and a tmpfs work dir.
 
 ---
 
@@ -97,7 +97,7 @@ flowchart TD
 - **Model**: `hybrid-coder` (max 8192 tokens).
 
 ### Node 9: `sandbox_verifier`
-- **Role**: Executes verification inside rootless Docker container (`--network none`, `--cap-drop ALL`, `--read-only`, tmpfs).
+- **Role**: Executes verification inside a non-root Docker container on a root-owned dockerd (`--network none`, `--cap-drop ALL`, `--read-only`, `no-new-privileges`, tmpfs). The daemon is not rootless.
 - **Gating**: Ruff (syntax/undefined names) -> Mypy strict -> Bandit SAST -> Pytest suite.
 - **Inputs**: `worktree_path`, `target_files`, `repair_count`
 - **Outputs**: `verifier_output`, `pytest_stderr`, `verifier_exit_code`, `status` (`"PASSED"` | `"FAILED"`)

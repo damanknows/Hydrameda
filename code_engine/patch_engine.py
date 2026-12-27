@@ -45,6 +45,7 @@ class PatchEngine:
             allowed_base_path=str(self.worktree)
         )
 
+        pending = {Path(c["file_path"]).as_posix() for c in changes if c.get("file_path")}
         for c_data in changes:
             rel_path = c_data["file_path"]
 
@@ -58,10 +59,14 @@ class PatchEngine:
                 parts = Path(rel_path).parts
                 top_part = parts[0].replace(".py", "") if parts else ""
                 stem = Path(rel_path).stem
-                if top_part in PROTECTED_SHADOW_PACKAGES or (len(parts) == 1 and stem in PROTECTED_SHADOW_PACKAGES):
+                if (top_part in PROTECTED_SHADOW_PACKAGES or (len(parts) == 1 and stem in PROTECTED_SHADOW_PACKAGES)) and not (
+                    self.validator.shadow_checker.exists_at_baseline(parts[0])  # repo already owns this name
+                ):
                     raise ValidationError(
                         f"Creating fake or shadowing third-party package/module '{rel_path}' is strictly prohibited."
                     )
+            if op in (FileOperation.CREATE, FileOperation.MODIFY):
+                self.validator.check_import_shadowing(rel_path, pending)
 
             orig_content = None
             # STEP 2: Re-verify boundary and symlinks to prevent TOCTOU escapes before reading

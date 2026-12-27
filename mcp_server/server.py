@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 try:
     from mcp.server.fastmcp import FastMCP  # type: ignore[attr-defined]
@@ -37,6 +38,65 @@ LOGS_DIR = (HYDRAMEDA_ROOT / "logs").resolve()
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 PYTHON_BIN = HYDRAMEDA_ROOT / ".venv" / "bin" / "python"
 GRAPH_SCRIPT = ENGINE_DIR / "graph.py"
+CODING_AGENT_DISABLED_TOOLS = (
+    "trigger_autonomous_build",
+    "approve_task",
+    "merge_verified_worktree",
+)
+
+
+MCP_PROFILES = ("coding_agent", "full")
+DEFAULT_MCP_PROFILE = "coding_agent"
+
+
+def _get_allowed_repos() -> list[Path]:
+    """Returns approved repository/worktree root paths from HYDRAMEDA_ALLOWED_REPOS.
+
+    Fails closed: when the variable is unset or empty, only HYDRAMEDA_ROOT is allowed.
+    """
+    raw = os.getenv("HYDRAMEDA_ALLOWED_REPOS", "").strip()
+    roots = [Path(entry).expanduser().resolve() for entry in raw.split(os.pathsep) if entry.strip()]
+    return roots or [HYDRAMEDA_ROOT]
+
+
+def _is_within_allowed_repos(path: str | Path) -> tuple[bool, Path]:
+    """Resolves path (following symlinks) and checks containment in an allowed root."""
+    resolved = Path(path).expanduser().resolve()
+    return any(resolved == root or resolved.is_relative_to(root) for root in _get_allowed_repos()), resolved
+
+
+def _read_verification_status(wt: Path) -> bool:
+    """Returns True only if a well-formed verification record written by SafeConsolidator says 'passed'.
+
+    There is deliberately no fallback to commit-message text: commit messages are not evidence.
+    The record must be committed (tracked and unmodified) so a later untracked/edited file cannot
+    forge it.
+    """
+    import json
+
+    ver_file = wt / ".hydrameda_verification.json"
+    if ver_file.is_symlink() or not ver_file.is_file():
+        return False
+    try:
+        v_data = json.loads(ver_file.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+        return False
+    if not isinstance(v_data, dict) or v_data.get("overall_status") != "passed":
+        return False
+    if v_data.get("task_id") != wt.name or not v_data.get("manifest_hash"):
+        return False
+    tracked = subprocess.run(
+        ["git", "-C", str(wt), "ls-files", "--error-unmatch", ".hydrameda_verification.json"],
+        capture_output=True, text=True, check=False,
+    )
+    if tracked.returncode != 0:
+        return False
+    dirty = subprocess.run(
+        ["git", "-C", str(wt), "status", "--porcelain", "--", ".hydrameda_verification.json"],
+        capture_output=True, text=True, check=False,
+    )
+    return dirty.returncode == 0 and not dirty.stdout.strip()
+
 
 mcp = FastMCP("Hydrameda-Brain")
 
@@ -64,7 +124,10 @@ def query_obsidian_memory(query: str, top_k: int = 3) -> str:
 @mcp.tool()
 def get_repo_ast_map(repo_path: str) -> str:
     """Returns the compressed Tree-sitter AST skeleton (imports, classes, typed function signatures)."""
-    return extract_ast_skeleton(repo_path, max_chars=8000)
+    allowed, resolved = _is_within_allowed_repos(repo_path)
+    if not allowed:
+        return f"❌ Security Error: Repository path '{resolved}' is outside HYDRAMEDA_ALLOWED_REPOS."
+    return extract_ast_skeleton(str(resolved), max_chars=8000)
 
 @mcp.tool()
 def list_verified_worktrees(verified_only: bool = False) -> str:
@@ -87,18 +150,8 @@ def list_verified_worktrees(verified_only: bool = False) -> str:
         branch = branch_res.stdout.strip() or "detached"
         last_commit = commit_res.stdout.strip() or "uncommitted"
 
-        # Requirement A5.7: Verify via machine-readable json
-        ver_file = wt / ".hydrameda_verification.json"
-        is_verified = False
-        if ver_file.exists():
-            try:
-                import json
-                v_data = json.loads(ver_file.read_text(encoding="utf-8"))
-                is_verified = (v_data.get("overall_status") == "passed")
-            except (json.JSONDecodeError, OSError):
-                is_verified = False
-        else:
-            is_verified = "verified autonomous build" in last_commit.lower()
+        # Requirement A5.7: Verify via machine-readable, committed verification record only
+        is_verified = _read_verification_status(wt)
 
         if verified_only and not is_verified:
             continue
@@ -133,7 +186,7 @@ def trigger_autonomous_build(prompt: str, task_id: str = "") -> str:
 
     with open(log_file, "w") as lf:
         subprocess.Popen(
-            [str(PYTHON_BIN), str(GRAPH_SCRIPT), "--prompt", prompt, "--task-id", tid, "--non-interactive"],
+            [str(PYTHON_BIN), str(GRAPH_SCRIPT), f"--prompt={prompt}", "--task-id", tid, "--non-interactive"],
             stdout=lf, stderr=subprocess.STDOUT, start_new_session=True
         )
     return f"🚀 Background build started for `{tid}`.\n- Log: `{log_file}`\n- Worktree: `{WORKTREES_DIR / tid}`\n- Status: Non-interactive execution (awaits explicit approval)"
@@ -222,24 +275,17 @@ def merge_verified_worktree(task_id: str, target_dir: str, module_rename: str = 
     )
     last_commit = commit_res.stdout.strip()
 
-    # Requirement A5.7: Verify via machine-readable verification record
-    ver_file = wt / ".hydrameda_verification.json"
-    is_verified = False
-    if ver_file.exists():
-        try:
-            import json
-            v_data = json.loads(ver_file.read_text(encoding="utf-8"))
-            is_verified = (v_data.get("overall_status") == "passed")
-        except (json.JSONDecodeError, OSError):
-            is_verified = False
-    else:
-        is_verified = "verified autonomous build" in last_commit.lower()
+    # Requirement A5.7: Verify via machine-readable, committed verification record only
+    is_verified = _read_verification_status(wt)
 
     if not force and not is_verified:
         return f"❌ Refusing to merge unverified worktree '{tid}' (latest commit: '{last_commit}'). Set force=True to override."
 
-
-    dest = Path(target_dir).expanduser().resolve()
+    allowed, dest = _is_within_allowed_repos(target_dir)
+    if not allowed:
+        return f"❌ Security Error: Target directory '{dest}' is outside HYDRAMEDA_ALLOWED_REPOS."
+    if dest == WORKTREES_DIR.resolve() or dest.is_relative_to(WORKTREES_DIR.resolve()):
+        return f"❌ Security Error: Target directory '{dest}' is inside the worktrees directory."
     sensitive_prefixes = (
         "/", "/etc", "/var", "/usr", "/root", "/bin", "/sbin",
         "/boot", "/sys", "/proc", "/run", "/dev"
@@ -275,6 +321,56 @@ def merge_verified_worktree(task_id: str, target_dir: str, module_rename: str = 
             test_dest.write_text(t_code, encoding="utf-8")
         copied.append(str(target_path))
     return f"✅ Exported {len(copied)} verified files from `{task_id}` to `{dest}`: {copied}"
+
+
+def apply_mcp_tool_policy(server: Any | None = None, profile: str | None = None) -> list[str]:
+    """Restricts registered MCP tools according to HYDRAMEDA_MCP_PROFILE and HYDRAMEDA_MCP_DISABLED_TOOLS."""
+    target = mcp if server is None else server
+    raw_profile = profile if profile is not None else os.getenv("HYDRAMEDA_MCP_PROFILE", "")
+    active_profile = raw_profile.strip().lower() or DEFAULT_MCP_PROFILE
+    if active_profile not in MCP_PROFILES:
+        raise RuntimeError(
+            f"Unknown HYDRAMEDA_MCP_PROFILE '{raw_profile}'. Allowed: {', '.join(MCP_PROFILES)}. "
+            "Refusing to start with an unknown tool policy."
+        )
+    disabled: list[str] = []
+    if active_profile == "coding_agent":
+        disabled.extend(CODING_AGENT_DISABLED_TOOLS)
+
+    extra_disabled = os.getenv("HYDRAMEDA_MCP_DISABLED_TOOLS", "")
+    for item in extra_disabled.split(","):
+        name = item.strip()
+        if name and name not in disabled:
+            disabled.append(name)
+
+    removed: list[str] = []
+    remover = getattr(target, "remove_tool", None)
+    manager = getattr(target, "_tool_manager", None)
+    if not callable(remover) and manager is not None:
+        remover = getattr(manager, "remove_tool", None)
+    if not disabled:
+        return removed
+    if not callable(remover):
+        # Fail closed: never expose privileged tools because the MCP library cannot remove them.
+        raise RuntimeError(  # noqa: TRY004 - policy-enforcement failure, not a caller type error
+            f"MCP server object {type(target).__name__} does not support tool removal; "
+            f"cannot enforce profile '{active_profile}' (would expose {disabled})."
+        )
+
+    existing: set[str] | None = None
+    if manager is not None and hasattr(manager, "list_tools"):
+        existing = {t.name for t in manager.list_tools()}
+
+    for tool_name in disabled:
+        if existing is not None and tool_name not in existing:
+            continue
+        remover(tool_name)
+        removed.append(tool_name)
+    return removed
+
+
+apply_mcp_tool_policy()
+
 
 if __name__ == "__main__":
     if "--List" in sys.argv or "--list" in sys.argv:

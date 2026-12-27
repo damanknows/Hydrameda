@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "headers": {},
+  "error_kind": "billing",
+  "error": "litellm.APIError: APIError: CerebrasException - Payment required to access this resource. Visit your billing tab."
+}

@@ -98,7 +98,7 @@ router_settings:
 YAML_EOF
 fi
 
-# 4. Build Rootless Sandbox Verifier Dockerfile
+# 4. Build the sandbox verifier image (non-root container user; the Docker daemon itself is not rootless)
 DOCKERFILE="$HYDRAMEDA_ROOT/Dockerfile.verifier"
 if [ ! -f "$DOCKERFILE" ]; then
     echo "[4/6] Creating $DOCKERFILE..."

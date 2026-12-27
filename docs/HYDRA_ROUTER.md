@@ -109,7 +109,7 @@ Base URLs can be redirected to custom proxies or local models:
 1. **Timeout Handling**: Every model spec defines a bounded request timeout (default 30–45s). When a timeout occurs, the router records the failure latency in telemetry and immediately fails over to the next candidate in the chain.
 2. **Rate-Limit Handling (HTTP 429)**: When rate limits occur, the router pauses briefly and fails over to the next provider target.
 3. **No Silent Failures**: If all candidates in the role's chain fail, the router raises `AllModelsFailedError`, providing a structured log of every attempt.
-4. **Deterministic Verification Isolation**: Deterministic verification (`sandbox_verifier` with rootless Docker, ruff, mypy, bandit, pytest) remains strictly separate from LLM-assisted verification analysis (`ModelRole.VERIFICATION_ANALYZER`), preventing hallucinated test passes.
+4. **Deterministic Verification Isolation**: Deterministic verification (`sandbox_verifier` in a hardened non-root Docker container on a root-owned dockerd, with ruff, mypy, bandit, pytest) remains strictly separate from LLM-assisted verification analysis (`ModelRole.VERIFICATION_ANALYZER`), preventing hallucinated test passes.
 
 ---
 

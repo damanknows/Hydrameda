@@ -1,0 +1,22 @@
+{
+  "hydrameda_verdict": null,
+  "verdict_reason": "baseline (no pipeline)",
+  "repair_count": 0,
+  "code": "from typing import List\n\n\ndef sort_numbers(numbers: str) -> str:\n    \"\"\" Input is a space-delimited string of numberals from 'zero' to 'nine'.\n    Valid choices are 'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight' and 'nine'.\n    Return the string with numbers sorted from smallest to largest\n    >>> sort_numbers('three one five')\n    'one three five'\n    \"\"\"\n    # Mapping of number words to their corresponding numeric values\n    number_map = {\n        'zero': 0,\n        'one': 1,\n        'two': 2,\n        'three': 3,\n        'four': 4,\n        'five': 5,\n        'six': 6,\n        'seven': 7,\n        'eight': 8,\n        'nine': 9\n    }\n    \n    # Split the input string into a list of number words\n    words = numbers.split()\n    \n    # Convert the number words to their numeric values\n    values = [number_map[word] for word in words]\n    \n    # Sort the numeric values\n    sorted_values = sorted(values)\n    \n    # Convert the sorted numeric values back to number words\n    sorted_words = [number_map[key] for key in sorted_values]\n    \n    # Join the sorted number words into a string\n    sorted_numbers = ' '.join(sorted_words)\n    \n    return sorted_numbers\n",
+  "module_file": "module.py",
+  "infra_verifier": false,
+  "model_failure": null,
+  "driver_error": null,
+  "elapsed_s": 42.05,
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 172,
+    "completion_tokens": 309,
+    "cost_usd": 0.0,
+    "worst_case_charged_calls": 0,
+    "output_truncated_calls": 0,
+    "prompt_truncation_suspect_calls": 0,
+    "call_seconds": 42.04,
+    "errors": []
+  }
+}

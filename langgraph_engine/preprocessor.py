@@ -200,9 +200,19 @@ def create_isolated_worktree(repo_path: str, task_id: str) -> str:
         )
 
     subprocess.run(["git", "-C", str(repo), "worktree", "prune"], check=False, capture_output=True)
-    subprocess.run(["git", "-C", str(repo), "branch", "-D", branch_name], check=False, capture_output=True)
+    # Never delete or reset an existing task branch: it may hold verified-but-unmerged commits
+    # from an earlier run whose worktree directory was pruned. Treat it as a task ID collision.
+    branch_exists = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"refs/heads/{branch_name}"],
+        check=False, capture_output=True,
+    )
+    if branch_exists.returncode == 0:
+        raise FileExistsError(
+            f"Task ID collision: branch '{branch_name}' already exists in {repo}. "
+            "Use a new task ID, or delete the branch explicitly after reviewing it."
+        )
     try:
-        subprocess.run(["git", "-C", str(repo), "worktree", "add", "-B", branch_name, str(worktree_target)], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "worktree", "add", "-b", branch_name, str(worktree_target)], check=True, capture_output=True)
     except subprocess.CalledProcessError as wt_err:
         err_msg = wt_err.stderr.decode("utf-8", errors="ignore") if wt_err.stderr else str(wt_err)
         # If git worktree add cannot write to parent .git (e.g. read-only container/sandbox), fall back to isolated local clone

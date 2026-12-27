@@ -25,7 +25,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar
 
-from .change_manifest import ChangeManifest
+from .change_manifest import ChangeManifest, FileOperation
 from .diff_generator import DiffGenerator
 from .patch_engine import PatchEngine
 
@@ -512,6 +512,40 @@ class GovernanceEngine:
 class SafeConsolidator:
     """Executes safe change consolidation, rollback on rejection/stale approval, and git operations."""
 
+    VERIFICATION_RECORD = ".hydrameda_verification.json"
+
+    @staticmethod
+    def _manifest_disk_mismatches(wt: Path, manifest: ChangeManifest) -> list[str]:
+        """Returns files whose on-disk state differs from the approved manifest (TOCTOU guard).
+
+        The approval is bound to manifest_hash, so what gets committed must be exactly the manifest
+        content: CREATE/MODIFY files must hold proposed_content byte-for-byte, DELETE files must be absent.
+        """
+        mismatches: list[str] = []
+        root = wt.resolve()
+        for ch in manifest.changes:
+            target = (wt / ch.file_path)
+            if target.is_symlink() or not target.resolve().is_relative_to(root):
+                mismatches.append(f"{ch.file_path} (symlink or outside worktree)")
+                continue
+            if ch.operation == FileOperation.DELETE:
+                if target.exists():
+                    mismatches.append(f"{ch.file_path} (approved DELETE but file still exists)")
+                continue
+            expected = (ch.proposed_content or "").encode("utf-8")
+            if not target.is_file() or target.read_bytes() != expected:
+                mismatches.append(f"{ch.file_path} (content differs from approved manifest)")
+        return mismatches
+
+    @staticmethod
+    def _tracked_changes(repo: Path) -> str:
+        """Returns porcelain output for tracked modifications (untracked files ignored)."""
+        res = subprocess.run(
+            ["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True, text=True, check=True,
+        )
+        return res.stdout.strip()
+
     @classmethod
     def consolidate_changes(
         cls,
@@ -593,6 +627,22 @@ class SafeConsolidator:
         }
 
         if wt and wt != main_repo and wt.exists() and (wt / ".git").exists():
+            mismatches = cls._manifest_disk_mismatches(wt, manifest)
+            if mismatches:
+                return ConsolidationReport(
+                    task_id=manifest.task_id,
+                    status="MANIFEST_MISMATCH_REJECTED",
+                    approved=False,
+                    merged_to_main=False,
+                    worktree_commit=None,
+                    main_commit=None,
+                    final_diff=manifest.unified_diff,
+                    manifest_hash=manifest.manifest_hash,
+                    risk_level=risk.level.value,
+                    files_affected=manifest.target_files,
+                    rejection_reasons=mismatches,
+                    summary=f"Consolidation halted: worktree no longer matches approved manifest: {'; '.join(mismatches)}"
+                )
             try:
                 # Requirement A5.3: Check worktree status before consolidation
                 subprocess.run(["git", "-C", str(wt), "status", "--porcelain"], capture_output=True, text=True, check=True)
@@ -607,13 +657,34 @@ class SafeConsolidator:
                     "authorization_source": decision.authorization_source,
                     "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
                 }
-                ver_file = wt / ".hydrameda_verification.json"
+                ver_file = wt / cls.VERIFICATION_RECORD
                 ver_file.write_text(json.dumps(ver_record, indent=2), encoding="utf-8")
 
-                # Requirement A5.1: Validate all Git return codes
-                subprocess.run(["git", "-C", str(wt), "add", "-A"], capture_output=True, text=True, check=True)
-                status_after_add = subprocess.run(["git", "-C", str(wt), "status", "--porcelain"], capture_output=True, text=True, check=True)
-                if status_after_add.stdout.strip():
+                # Requirement A5.1: Validate all Git return codes.
+                # Stage ONLY the approved manifest paths plus the verification record; anything else
+                # in the worktree was not approved and must not be committed.
+                approved_paths = sorted({ch.file_path for ch in manifest.changes} | {cls.VERIFICATION_RECORD})
+                subprocess.run(
+                    ["git", "-C", str(wt), "add", "-A", "--", *approved_paths],
+                    capture_output=True, text=True, check=True
+                )
+                staged = subprocess.run(
+                    ["git", "-C", str(wt), "diff", "--cached", "--name-only"],
+                    capture_output=True, text=True, check=True
+                )
+                unapproved = sorted(set(staged.stdout.split()) - set(approved_paths))
+                if unapproved:
+                    raise subprocess.CalledProcessError(
+                        1, "git add", stderr=f"Unapproved paths staged in worktree index: {unapproved}"
+                    )
+                leftover = subprocess.run(
+                    ["git", "-C", str(wt), "status", "--porcelain"],
+                    capture_output=True, text=True, check=True
+                )
+                unstaged = [ln[3:] for ln in leftover.stdout.splitlines() if ln[3:] not in approved_paths]
+                if unstaged:
+                    summary_messages.append(f"Unapproved worktree files left uncommitted: {unstaged}.")
+                if staged.stdout.strip():
                     commit_msg = f"feat({manifest.task_id}): {manifest.description or 'verified autonomous build'}"
                     subprocess.run(
                         ["git", "-C", str(wt), "commit", "-m", commit_msg],
@@ -648,12 +719,36 @@ class SafeConsolidator:
             if main_repo.exists() and (main_repo / ".git").exists() and main_repo != wt:
                 branch_name = f"hydrameda/{manifest.task_id}"
                 try:
+                    # Never merge into a main working tree with uncommitted tracked changes:
+                    # a merge there can entangle or overwrite the user's in-progress work.
+                    dirty = cls._tracked_changes(main_repo)
+                    if dirty:
+                        return ConsolidationReport(
+                            task_id=manifest.task_id,
+                            status="MERGE_REFUSED_DIRTY_TREE",
+                            approved=False,
+                            merged_to_main=False,
+                            worktree_commit=worktree_commit,
+                            main_commit=None,
+                            final_diff=manifest.unified_diff,
+                            manifest_hash=manifest.manifest_hash,
+                            risk_level=risk.level.value,
+                            files_affected=manifest.target_files,
+                            summary=(
+                                "Merge refused: main repository has uncommitted tracked changes. "
+                                f"Changes remain committed on {branch_name} ({worktree_commit})."
+                            )
+                        )
                     # If worktree was cloned independently, ensure the branch is fetched into main_repo
-                    if wt and wt.exists():
+                    branch_known = subprocess.run(
+                        ["git", "-C", str(main_repo), "rev-parse", "--verify", "--quiet", f"refs/heads/{branch_name}"],
+                        capture_output=True, check=False
+                    ).returncode == 0
+                    if not branch_known and wt and wt.exists():
                         subprocess.run(
                             ["git", "-C", str(main_repo), "fetch", str(wt), f"{branch_name}:{branch_name}"],
                             env=git_env,
-                            capture_output=True, check=False
+                            capture_output=True, text=True, check=True
                         )
 
                     merge_res = subprocess.run(

@@ -8,7 +8,8 @@
         "httpMethod": "POST",
         "path": "hydrameda-trigger",
         "responseMode": "onReceived",
-        "options": {}
+        "options": {},
+        "authentication": "headerAuth"
       },
       "id": "webhook-node",
       "name": "Hermes Webhook Trigger",
@@ -18,12 +19,18 @@
         240,
         300
       ],
-      "webhookId": "hydrameda-trigger"
+      "webhookId": "hydrameda-trigger",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "hydramedaWebhookAuth",
+          "name": "Hydrameda Webhook Header Auth"
+        }
+      }
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://127.0.0.1:5679/webhook/hydrameda-trigger",
+        "url": "http://host.docker.internal:5679/webhook/hydrameda-trigger",
         "sendBody": true,
         "bodyParameters": {
           "parameters": [
@@ -41,7 +48,9 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
       },
       "id": "bridge-node",
       "name": "Dispatch to Hydrameda Bridge",
@@ -50,7 +59,13 @@
       "position": [
         500,
         300
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "hydramedaBridgeToken",
+          "name": "Hydrameda Bridge Token"
+        }
+      }
     }
   ],
   "connections": {

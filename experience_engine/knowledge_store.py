@@ -11,6 +11,7 @@ Supports:
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from .learning_policy import LearningPolicy
@@ -27,11 +28,20 @@ class KnowledgeStore:
     """Persistent storage engine for Skills and Experience Lessons."""
 
     def __init__(self, storage_path: Path | None = None):
-        self.storage_path = storage_path or (Path.home() / "hydrameda" / "logs" / "experience_store.json")
+        self.storage_path = storage_path or self.default_storage_path()
         self._records: dict[str, KnowledgeRecord] = {}
         self._load()
         if not self._records:
             self._seed_default_knowledge()
+
+    @staticmethod
+    def default_storage_path() -> Path:
+        """HYDRAMEDA_EXPERIENCE_STORE, else $HYDRAMEDA_ROOT/logs/experience_store.json."""
+        override = os.getenv("HYDRAMEDA_EXPERIENCE_STORE", "").strip()
+        if override:
+            return Path(override).expanduser()
+        root = Path(os.getenv("HYDRAMEDA_ROOT", str(Path.home() / "hydrameda"))).expanduser()
+        return root / "logs" / "experience_store.json"
 
     def _load(self) -> None:
         """Loads records from the JSON store file."""

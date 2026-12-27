@@ -1,0 +1,35 @@
+# Secrets, credentials, and environment files
+.env
+.env.*
+*.pem
+*.key
+
+# Git & worktree state
+.git/
+worktrees/
+
+# Python virtual environments & caches
+.venv/
+.python-3.12/
+.fastembed_cache/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime databases, logs, and data directories
+n8n_data/
+lancedb_data/
+state.db*
+*.db*
+logs/
+*.log
+
+# Benchmarks and non-verifier project files
+benchmarks/
+exported_modules/
+opencode.json
+docs/
+tests/

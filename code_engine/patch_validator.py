@@ -21,11 +21,28 @@ import re
 from pathlib import Path
 
 from .change_manifest import ChangeManifest, FileChange, FileOperation
+from .import_shadowing import ShadowChecker
 
 PROTECTED_PATHS = {
     ".git", ".env", ".env.local", "docker-compose.yml", "Dockerfile.verifier",
     ".ssh", ".bashrc", ".profile", ".gitconfig"
 }
+
+# Files that control the verification harness or interpreter start-up. Agent-generated changes
+# must never create or modify these: doing so lets generated code influence how it is verified
+# (e.g. a conftest.py hook forcing tests to pass, a sitecustomize.py patching the interpreter,
+# or a forged verification record).
+HARNESS_CONTROL_FILES = {
+    "conftest.py", "sitecustomize.py", "usercustomize.py",
+    "pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml", ".coveragerc",
+    "mypy.ini", ".mypy.ini", "ruff.toml", ".ruff.toml", ".bandit",
+    ".hydrameda_verification.json",
+}
+HARNESS_CONTROL_SUFFIXES = (".pth",)
+
+# Conservative allowlist for agent-supplied relative paths. Paths are later interpolated into
+# verification commands, so shell metacharacters and whitespace are rejected outright.
+SAFE_PATH_COMPONENT = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*$")
 
 # External framework packages that must never be shadowed or created as local stubs
 PROTECTED_SHADOW_PACKAGES = {
@@ -48,6 +65,24 @@ class PatchValidator:
         if not self.target_worktree.exists():
             raise FileNotFoundError(f"Target worktree not found: {self.target_worktree}")
         self.allow_delete = allow_delete
+        self._shadow_checker: ShadowChecker | None = None
+
+    @property
+    def shadow_checker(self) -> ShadowChecker:
+        if self._shadow_checker is None:
+            self._shadow_checker = ShadowChecker.for_repo(self.target_worktree)
+        return self._shadow_checker
+
+    def check_import_shadowing(self, rel_path: str, pending: set[str] | None = None) -> None:
+        """Rejects a path that is new relative to the repo baseline and would shadow a stdlib,
+        installed, declared or well-known third-party module (see code_engine.import_shadowing)."""
+        checker = self.shadow_checker
+        rel = Path(rel_path.strip()).as_posix()
+        if checker.exists_at_baseline(rel):
+            return
+        violation = checker.check_new_file(rel, pending)
+        if violation:
+            raise ValidationError(f"Import shadowing is prohibited: {violation}")
 
     def validate_path_safety(self, rel_path: str) -> Path:
         """Enforces path traversal protection, symlink escape protection, and allowed-path boundaries.
@@ -83,7 +118,23 @@ class PatchValidator:
             if part in PROTECTED_PATHS or part_lower == ".git" or part_lower.startswith(".git/"):
                 raise ValidationError(f"Modification of protected path is prohibited: '{clean_path}' (contains '{part}')")
 
-        # 6. Check intermediate components for symlink escapes
+        # 6. Character allowlist per component (rejects shell metacharacters, whitespace,
+        #     hidden files/dirs and leading dashes that could be parsed as tool options)
+        for part in parts:
+            if not SAFE_PATH_COMPONENT.match(part):
+                raise ValidationError(
+                    f"Unsafe path component '{part}' in '{clean_path}': only [A-Za-z0-9_.-] allowed, "
+                    "no leading '.' or '-'."
+                )
+
+        # 7. Verification-harness and interpreter start-up files are never agent-writable
+        basename = parts[-1].lower() if parts else ""
+        if basename in HARNESS_CONTROL_FILES or basename.endswith(HARNESS_CONTROL_SUFFIXES):
+            raise ValidationError(
+                f"Modification of verification-harness control file is prohibited: '{clean_path}'"
+            )
+
+        # 8. Check intermediate components for symlink escapes
         curr = self.target_worktree
         for part in parts:
             curr = curr / part
@@ -99,14 +150,14 @@ class PatchValidator:
                     if p_comp in PROTECTED_PATHS:
                         raise ValidationError(f"Symlink points to protected path: '{clean_path}' -> '{resolved_link}'")
 
-        # 7. Resolve against target worktree and verify strict boundary containment
+        # 9. Resolve against target worktree and verify strict boundary containment
         target_file = (self.target_worktree / clean_path).resolve()
         try:
             target_file.relative_to(self.target_worktree)
         except ValueError:
             raise ValidationError(f"Path escapes worktree boundary: '{clean_path}' -> '{target_file}'")
 
-        # 8. Check if target itself is a symlink pointing outside
+        # 10. Check if target itself is a symlink pointing outside
         if (self.target_worktree / clean_path).is_symlink():
             resolved_link = (self.target_worktree / clean_path).resolve()
             try:
@@ -118,19 +169,23 @@ class PatchValidator:
 
         return target_file
 
-    def validate_change(self, change: FileChange) -> Path:
+    def validate_change(self, change: FileChange, pending: set[str] | None = None) -> Path:
         """Validates a single FileChange against security and consistency rules.
         
         Returns the verified resolved Path.
         """
         target_path = self.validate_path_safety(change.file_path)
         exists = target_path.exists()
+        if change.operation in (FileOperation.CREATE, FileOperation.MODIFY):
+            self.check_import_shadowing(change.file_path, pending)
 
         if change.operation == FileOperation.CREATE:
             parts = Path(change.file_path).parts
             top_part = parts[0].replace(".py", "") if parts else ""
             stem = Path(change.file_path).stem
-            if top_part in PROTECTED_SHADOW_PACKAGES or (len(parts) == 1 and stem in PROTECTED_SHADOW_PACKAGES):
+            if (top_part in PROTECTED_SHADOW_PACKAGES or (len(parts) == 1 and stem in PROTECTED_SHADOW_PACKAGES)) and not (
+                    self.shadow_checker.exists_at_baseline(parts[0])  # repo already owns this name
+                ):
                 raise ValidationError(
                     f"Creating fake or shadowing third-party package/module '{change.file_path}' is strictly prohibited."
                 )
@@ -171,6 +226,6 @@ class PatchValidator:
         """Validates all changes in a manifest. Returns list of verified target paths or raises ValidationError."""
         verified_paths = []
         for change in manifest.changes:
-            self.validate_change(change)
+            self.validate_change(change, pending={Path(c.file_path).as_posix() for c in manifest.changes})
             verified_paths.append(change.file_path)
         return verified_paths

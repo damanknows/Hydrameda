@@ -15,7 +15,7 @@ flowchart TD
         P2 --> P3[3. Import Resolution: symbol & module mapping]
     end
 
-    subgraph Phase2["Phase 2: Hardened Sandbox Tools (Docker / Rootless)"]
+    subgraph Phase2["Phase 2: Hardened Sandbox Tools (Docker, non-root container, root dockerd)"]
         P3 --> S1[4. Ruff Check: fatal syntax & lint]
         S1 --> S2[5. Mypy: strict type consistency]
         S2 --> S3[6. Bandit: SAST security scan]
