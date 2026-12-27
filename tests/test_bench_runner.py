@@ -258,7 +258,9 @@ def test_mcnemar_and_wilson() -> None:
     assert bench_run.mcnemar_exact(0, 0) is None
     assert bench_run.mcnemar_exact(5, 0) == 0.0625  # 2 * 0.5**5
     assert bench_run.mcnemar_exact(3, 3) == 1.0
-    lo, hi = bench_run.wilson(5, 10)
+    interval = bench_run.wilson(5, 10)
+    assert interval is not None
+    lo, hi = interval
     assert lo < 0.5 < hi and bench_run.wilson(0, 0) is None
 
 
@@ -283,7 +285,11 @@ def _meter(tmp: Path, transport: Any, cap: float = 1.0) -> MeteredCompletion:
 
 def test_meter_charges_actual_usage_and_records_prompts(tmp_path: Path) -> None:
     seen: list[dict[str, Any]] = []
-    m = _meter(tmp_path, lambda **kw: (seen.append(kw), _resp())[1])
+    def complete(**kw: Any) -> Any:
+        seen.append(kw)
+        return _resp()
+
+    m = _meter(tmp_path, complete)
     m(model="m/x", messages=[{"role": "user", "content": "hi"}], max_tokens=100, temperature=0.9,
       fallbacks=["other/model"])
     assert seen[0]["temperature"] == 0.1 and "fallbacks" not in seen[0] and seen[0]["num_retries"] == 0
@@ -502,9 +508,11 @@ def test_model_failure_is_separate_and_not_retried() -> None:
         except MalformedResponseError as inner:
             raise RuntimeError("node crashed") from inner
     except RuntimeError as e:
-        assert bench_driver.model_failure(e) and "MalformedResponseError" in bench_driver.model_failure(e)
+        failure = bench_driver.model_failure(e)
+        assert failure and "MalformedResponseError" in failure
     assert bench_driver.model_failure(RuntimeError("docker died")) is None
-    res = {"usage": {"errors": []}, "driver_error": "RuntimeError: x", "model_failure": "MalformedResponseError: e"}
+    res: dict[str, Any] = {"usage": {"errors": []}, "driver_error": "RuntimeError: x",
+                           "model_failure": "MalformedResponseError: e"}
     assert bench_run.classify(res, None)[0] == "MODEL_FAILURE"
     res["model_failure"] = None
     assert bench_run.classify(res, None)[0] == "INFRA_ERROR"
@@ -560,7 +568,11 @@ def test_local_end_to_end_with_fake_model(tmp_path: Path) -> None:
 
 def test_local_timeout_scales_with_requested_output(tmp_path: Path) -> None:
     sent: list[dict[str, Any]] = []
-    m = _local_meter(tmp_path, lambda **kw: sent.append(kw) or _resp(10, 5),
+    def complete(**kw: Any) -> Any:
+        sent.append(kw)
+        return _resp(10, 5)
+
+    m = _local_meter(tmp_path, complete,
                      timeout=300.0, min_output_tokens_per_s=5.0)
     for mt in (4096, 8192):
         m(model=LOCAL, messages=[{"role": "user", "content": "x"}], max_tokens=mt)
@@ -568,7 +580,7 @@ def test_local_timeout_scales_with_requested_output(tmp_path: Path) -> None:
     assert m.records[1].timeout_s == 300.0 + 8192 / 5
     # Cloud settings (no rate) keep the flat timeout.
     (tmp_path / "cloud").mkdir()
-    c = _meter(tmp_path / "cloud", lambda **kw: sent.append(kw) or _resp(10, 5))
+    c = _meter(tmp_path / "cloud", complete)
     c.settings["timeout"] = 120.0
     c(model="m/x", messages=[{"role": "user", "content": "x"}], max_tokens=8192)
     assert sent[-1]["timeout"] == 120.0
