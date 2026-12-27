@@ -15,6 +15,7 @@ from __future__ import annotations
 import http.client
 import json
 import subprocess
+import sys
 import threading
 from http.server import HTTPServer
 from pathlib import Path
@@ -192,7 +193,8 @@ def test_live_mcp_server_has_privileged_tools_removed_by_default() -> None:
         "names = {t.name for t in s.mcp._tool_manager.list_tools()}; "
         "print(sorted(names))"
     )
-    out = subprocess.run([str(Path(mcp_srv.__file__).resolve().parents[1] / ".venv/bin/python"), "-c", code],
+    # The interpreter running the tests, in a fresh process (a hardcoded .venv path breaks in CI).
+    out = subprocess.run([sys.executable, "-c", code],
                          capture_output=True, text=True, check=True).stdout
     for privileged in ("approve_task", "merge_verified_worktree", "trigger_autonomous_build"):
         assert privileged not in out

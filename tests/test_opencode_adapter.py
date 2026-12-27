@@ -189,13 +189,13 @@ def test_context_policy(num_ctx: int | None, trained: int, ok: bool) -> None:
 def test_context_policy_refuses_when_metadata_unreadable() -> None:
     def boom(tag: str) -> dict:
         raise OSError("down")
-    assert "cannot read model metadata" in check_model_context(AdapterConfig(model_tag="m"), boom)
+    assert "cannot read model metadata" in (check_model_context(AdapterConfig(model_tag="m"), boom) or "")
 
 
 def test_live_64k_tag_would_be_refused_by_shape() -> None:
     """Shape of the real `ollama /api/show` for qwen2.5-coder-3b-64k (recorded 2026-12-26)."""
     real = {"parameters": "num_ctx                        64000", "model_info": {"qwen2.context_length": 32768}}
-    assert "64000" in check_model_context(AdapterConfig(model_tag="qwen2.5-coder-3b-64k"), lambda t: real)
+    assert "64000" in (check_model_context(AdapterConfig(model_tag="qwen2.5-coder-3b-64k"), lambda t: real) or "")
 
 
 # --------------------------------------------------------------------------- forwarder (no sandbox)

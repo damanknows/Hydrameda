@@ -75,17 +75,17 @@ def isolate_live_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(mod.ObsidianRAG, "sync_vault", lambda self: 0)
 
     for mod_name in ("graph", "langgraph_engine.graph"):
-        mod = sys.modules.get(mod_name)
-        if mod is None:
+        graph_mod = sys.modules.get(mod_name)
+        if graph_mod is None:
             continue
-        real_create = mod.create_isolated_worktree
+        real_create = graph_mod.create_isolated_worktree
 
         def _redirected(repo_path: str, task_id: str, _real=real_create) -> str:
             if Path(repo_path).resolve() == live_root:
                 repo_path = str(sandbox_repo)
             return _real(repo_path, task_id)
 
-        monkeypatch.setattr(mod, "create_isolated_worktree", _redirected)
+        monkeypatch.setattr(graph_mod, "create_isolated_worktree", _redirected)
     yield
 
 

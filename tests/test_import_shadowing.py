@@ -199,7 +199,11 @@ def test_pipeline_refuses_shadowing_before_any_code_runs(tmp_path: Path) -> None
     (repo / "module.py").write_text("from flask import Flask\n")
     seen: list[str] = []
     runner = SandboxRunner()
-    runner.set_mock_executor(lambda wt, cmd, name: (seen.append(cmd), (0, "", ""))[1])
+    def executor(wt: str, cmd: str, name: str) -> tuple[int, str, str]:
+        seen.append(cmd)
+        return (0, "", "")
+
+    runner.set_mock_executor(executor)
     # flask/ is NOT in target_files: discovered as new-vs-HEAD from git
     report = VerificationPipeline(sandbox_runner=runner).run_all_checks(
         repo, task_id="task-shadow", target_files=["module.py"])
