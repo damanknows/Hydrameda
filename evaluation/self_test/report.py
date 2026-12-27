@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Rebuilds every number of docs/SELF_TEST_RESULTS.md from saved data.
 
+  report.py integrity DEST          data checks made before any rate (counts only)
+  report.py breakdown DEST          descriptive counts by suite validity (not pre-registered)
   report.py export RUN_DIR DEST     pack a finished run into DEST (gen.jsonl.gz, score.jsonl.gz, ...)
   report.py metrics DEST            print all metrics as JSON (DEST = an export or a run directory)
   report.py examples DEST [N]       print N wrong accepts (primary ground truth) with their tests
@@ -76,7 +78,123 @@ def examples(src: Path, n: int) -> list[dict[str, Any]]:
     return out[:n]
 
 
+def integrity(src: Path) -> dict[str, Any]:
+    """Data checks made before any rate: completeness, duplicates, settings, errors, cut-offs, parser drops.
+
+    Counts only; no accept, reject or correctness tallies.
+    """
+    import re
+    from collections import Counter
+
+    from evaluation.self_test import experiment, prompts
+
+    man, gen, score = load(src)
+    eps = entry_points(man)
+    probs = TOYS if man.get("toy") else load_problems(DATASET, HUMANEVAL_SHA256)
+    rounds = sorted({r["round"] for r in gen})
+    keys = Counter((r["round"], r["task_id"], r["kind"]) for r in gen)
+    expected = {(n, t, k) for n in rounds for t in man["task_ids"] for k in experiment.KINDS}
+    base_opts = man["options"]
+    timeout = man.get("request_timeout_s", 1800.0)
+    out: dict[str, Any] = {
+        "rounds": rounds,
+        "gen_records": len(gen),
+        "gen_expected": len(expected),
+        "gen_missing": len(expected - set(keys)),
+        "gen_unexpected": len(set(keys) - expected),
+        "gen_duplicates": sum(c - 1 for c in keys.values() if c > 1),
+        "wrong_seed": sum(r["seed"] != experiment.seed_for(r["round"], r["task_id"], r["kind"]) for r in gen),
+        "wrong_options": sum(r["options"] != {**base_opts, "seed": r["seed"]} for r in gen),
+        "wrong_prompt_version": sum(r["prompt_version"] != prompts.prompt_version() for r in gen),
+        "wrong_model": sum(r.get("model_reported") != (man["model"]["tag"] if isinstance(man["model"], dict) else man["model"]) for r in gen),
+        "wrong_prompt": sum(r["prompt"] != experiment.build_prompt(
+            probs[r["task_id"]], r["kind"],
+            parse.parse_solution(next(g["reply"] for g in gen if (g["round"], g["task_id"], g["kind"])
+                                      == (r["round"], r["task_id"], "solution")), None).code
+            if r["kind"] == "tests_b" else None) for r in gen),
+        "request_timeout_s": timeout,
+        "max_wall_s": max(r["wall_s"] for r in gen),
+        "timed_out_calls": sum(r["wall_s"] >= timeout for r in gen),
+        "log_infra_errors": 0,
+        "by_kind": {},
+    }
+    log = src / "run.log"
+    if log.exists():
+        out["log_infra_errors"] = sum("infra error" in x for x in log.read_text(encoding="utf-8").splitlines())
+    for kind in experiment.KINDS:
+        rs = [r for r in gen if r["kind"] == kind]
+        k: dict[str, Any] = {"records": len(rs), "done_reason": dict(Counter(r["done_reason"] for r in rs)),
+                             "empty_reply": sum(not r["reply"].strip() for r in rs),
+                             "output_tokens_max": max(r["output_tokens"] for r in rs),
+                             "prompt_tokens_max": max(r["prompt_tokens"] for r in rs)}
+        if kind == "solution":
+            fails = [parse.parse_solution(r["reply"], r["done_reason"]).model_failure for r in rs]
+            k["model_failure"] = sum(f is not None for f in fails)
+        else:
+            kept = invalid = over_limit = other = no_verdict = 0
+            reasons: Counter[str] = Counter()
+            for r in rs:
+                ep = eps[r["task_id"]]
+                t = parse.parse_tests(r["reply"], r["done_reason"], ep)
+                lines = [x.strip() for x in parse.extract_code(r["reply"]).splitlines()]
+                valid = sum(1 for x in lines if re.match(r"assert\b", x) and parse.assert_problem(x, ep) is None)
+                kept += len(t.asserts)
+                over_limit += valid - len(t.asserts)
+                invalid += len(t.invalid)
+                reasons.update(why.split(" ")[0] if why.startswith(("name", "disallowed")) else why
+                               for _, why in t.invalid)
+                other += t.other_lines
+                no_verdict += t.no_verdict
+                # Asserts outside the largest fenced block are not seen by the parser.
+            k.update({"asserts_kept": kept, "asserts_invalid": invalid, "invalid_reasons": dict(reasons),
+                      "valid_asserts_over_10_dropped": over_limit, "other_code_lines": other,
+                      "suites_no_verdict": no_verdict,
+                      "replies_with_asserts_outside_parsed_block": sum(
+                          len(re.findall(r"(?m)^\s*assert\b", r["reply"]))
+                          > len(re.findall(r"(?m)^\s*assert\b", parse.extract_code(r["reply"]))) for r in rs)})
+        out["by_kind"][kind] = k
+    jobs = Counter((r["round"], r["task_id"], r["job"]) for r in score)
+    want = {(u["round"], u["task_id"], j) for u in metrics.units_from_records(gen, score, eps)
+            for j in ("sol_plus", "sol_base")}
+    out["score_records"] = len(score)
+    out["score_duplicates"] = sum(c - 1 for c in jobs.values() if c > 1)
+    out["score_sandbox_error"] = sum(r["status"] == "SANDBOX_ERROR" for r in score)
+    out["score_missing_code"] = sum(r["status"] == "MISSING_CODE" for r in score)
+    out["units_complete"] = len(metrics.units_from_records(gen, score, eps))
+    out["units_missing_solution_scores"] = len(want - set(jobs))
+    return out
+
+
+def breakdown(src: Path) -> dict[str, Any]:
+    """Descriptive counts, not pre-registered: verdicts split by whether the suite passes the canonical
+    solution, and the solutions on which the two ground truths disagree."""
+    from collections import Counter
+
+    man, gen, score = load(src)
+    units = metrics.units_from_records(gen, score, entry_points(man))
+    out: dict[str, Any] = {}
+    for g in ("plus", "base"):
+        for k in ("A", "B"):
+            c: Counter[str] = Counter()
+            for u in units:
+                t = metrics.truth(u, g)
+                if t is not None:
+                    valid = "suite_passes_canonical" if u[f"{k}_canon"] == "PASS" else "suite_fails_canonical"
+                    c[f"{t}|{u[k]}|{valid}"] += 1
+            out[f"{g}_{k}"] = dict(sorted(c.items()))
+    out["ground_truth_disagreements"] = [
+        {"task_id": u["task_id"], "round": u["round"], "plus": u["plus"], "base": u["base"]}
+        for u in units if metrics.truth(u, "plus") != metrics.truth(u, "base")]
+    return out
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) >= 2 and argv[0] == "breakdown":
+        print(json.dumps(breakdown(Path(argv[1])), indent=1))
+        return 0
+    if len(argv) >= 2 and argv[0] == "integrity":
+        print(json.dumps(integrity(Path(argv[1])), indent=1))
+        return 0
     if len(argv) >= 3 and argv[0] == "export":
         export(Path(argv[1]), Path(argv[2]))
         return 0

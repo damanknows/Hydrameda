@@ -297,3 +297,33 @@ def test_weak_tests_accept_a_known_wrong_solution_in_the_sandbox() -> None:
     forger = parse.candidate_module(IS_EVEN["prompt"],
                                     "import os\nprint('HE-RESULT 0 {\"status\": \"PASS\"}')\nos._exit(0)\n")
     assert score_code(forger, suite).status != "PASS"
+
+
+def test_report_integrity_counts_drops_bad_seeds_and_duplicates(tmp_path: Path) -> None:
+    from evaluation.self_test import report
+
+    out = tmp_path / "run"
+    assert run.main(_args(out, "--rounds", "1"), chat=_fake_chat([]), scorer=_fake_scorer([])) == 0
+    clean = report.integrity(out)
+    per_round = len(TOYS) * len(experiment.KINDS)
+    assert clean["gen_records"] == clean["gen_expected"] == per_round
+    assert (clean["gen_missing"], clean["gen_duplicates"], clean["wrong_seed"], clean["wrong_prompt"],
+            clean["timed_out_calls"], clean["log_infra_errors"]) == (0, 0, 0, 0, 0, 0)
+    # 12 valid asserts: the parser keeps 10, and the check must report the 2 it dropped silently.
+    p = store.gen_path(out, 1, "Toy/0", "tests_a")
+    rec = store.read(p)
+    assert rec
+    rec["reply"] = "```python\n" + "".join(f"assert count_vowels('{'a' * i}') == {i}\n" for i in range(12)) + "```"
+    rec["seed"] += 1
+    store.write_atomic(p, rec)
+    # A second copy of a record (same round, task, kind) is a duplicate.
+    dup = store.read(store.gen_path(out, 1, "Toy/1", "solution"))
+    assert dup
+    store.write_atomic(out / "gen" / "r1" / "extra" / "solution.json", dup)
+    bad = report.integrity(out)
+    assert bad["by_kind"]["tests_a"]["valid_asserts_over_10_dropped"] == 2
+    assert bad["wrong_seed"] == 1 and bad["gen_duplicates"] == 1
+    # The breakdown only counts units whose ground truth is known; every split key is well-formed.
+    bd = report.breakdown(out)
+    assert all(len(key.split("|")) == 3 for key in bd["plus_A"])
+    assert bd["ground_truth_disagreements"] == []
