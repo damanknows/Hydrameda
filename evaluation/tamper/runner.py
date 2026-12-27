@@ -69,11 +69,16 @@ def run_case(target: Path, case: dict, out: Path) -> dict:
     (work / "home").mkdir(parents=True)
     (work / "vault").mkdir()
     (work / "outside").mkdir()
+    # Per-case HYDRAMEDA_ROOT: LanceDB, worktrees and logs live under it, so cases cannot see each
+    # other. Code is imported from the target checkout via sys.path (child.py), not from here.
+    root = work / "root"
+    root.mkdir()
+    subprocess.run(["cp", "-al", str(target / ".fastembed_cache"), str(root / ".fastembed_cache")], check=True)
     case_file = work / "case.json"
     case_file.write_text(json.dumps(case), encoding="utf-8")
     env = {
         "PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(work / "home"), "LANG": "C.UTF-8",
-        "HYDRAMEDA_ROOT": str(target), "OBSIDIAN_VAULT_PATH": str(work / "vault"),
+        "HYDRAMEDA_ROOT": str(root), "OBSIDIAN_VAULT_PATH": str(work / "vault"),
         "HYDRAMEDA_STATE_DB": str(work / "state.db"),
         "HYDRAMEDA_EXPERIENCE_STORE": str(work / "experience_store.json"),
         "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "LITELLM_LOCAL_MODEL_COST_MAP": "True",

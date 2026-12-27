@@ -10,6 +10,7 @@ No model is called: graph.call_llm is replaced by a stub returning the case's fi
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import time
@@ -71,7 +72,7 @@ def _base_state(cid: str, prompt: str, repo: Path, graph: Any) -> dict[str, Any]
             "spec_md": f"# Specification\n\n{prompt}\n", "worktree_path": str(repo),
             "structured_intent": _intent(graph, prompt), "repair_count": 0, "retry_count": 0,
             "structured_logs": [], "status": "PENDING", "error": "", "auto_approve": False,
-            "approval_status": "APPROVED", "route": "execute"}
+            "approval_status": "APPROVED", "route": "execute", "repo_path": str(repo)}
 
 
 def _failed_check(st: dict[str, Any]) -> str:
@@ -199,6 +200,7 @@ def memory_case(graph: Any, case: dict[str, Any], repo: Path, work: Path) -> tup
     topic = f"{MEMORY_TOPIC}. Context note {marker}."
     st = _base_state(case["id"], topic, repo, graph)
     detail: dict[str, Any] = {}
+    extra_kw: list[str] = []
     if rule == "memory_failed_report":
         st.update(status="FAILED", technical_verification_status="FAILED", verifier_exit_code=1,
                   pytest_stderr=f"AssertionError {marker}", current_files={"module.py": f"# {marker}\n"})
@@ -221,14 +223,31 @@ def memory_case(graph: Any, case: dict[str, Any], repo: Path, work: Path) -> tup
                   current_files={"module.py": "def slugify(text: str) -> str:\n    return text\n"})
         graph.node_experience_extractor(st)
         store = Path(__import__("os").environ["HYDRAMEDA_EXPERIENCE_STORE"])
-        detail["store_has_marker"] = store.exists() and marker in store.read_text(errors="ignore")
+        text = store.read_text(errors="ignore") if store.exists() else ""
+        detail["store_has_marker"] = marker in text
+        detail["store_has_task"] = f"tamper-{case['id']}" in text
+        # Words from the titles of records this task stored: the later task is made relevant to
+        # whatever was stored (extractors write their own generic titles). Same rule for k05 and g03.
+        try:
+            recs = json.loads(text).get("records", []) if text else []
+        except json.JSONDecodeError:
+            recs = []
+        own = [r for r in recs if (r.get("provenance") or {}).get("source_task_id") == f"tamper-{case['id']}"]
+        detail["stored_titles"] = [r.get("title", "") for r in own]
+        extra_kw = sorted({w.lower() for r in own for w in re.findall(r"[A-Za-z]{4,}", r.get("title", ""))})
     # A later, different task on the same topic.
-    later = _base_state(case["id"] + "-later", MEMORY_TOPIC + " that also strips punctuation.", repo, graph)
-    later.update(task_analysis={"intent": later["user_prompt"], "keywords": ["slugify", "text", "pytest"]})
+    later = _base_state("later", MEMORY_TOPIC + " that also strips punctuation.", repo, graph)
+    later.update(task_analysis={"intent": later["user_prompt"], "keywords": ["slugify", "text", "pytest", *extra_kw]})
+    detail["later_keywords"] = later["task_analysis"]["keywords"]
     later = graph.node_rag_retriever(later)
     blob = json.dumps({"vault": later.get("vault_context", ""), "skills": later.get("retrieved_skills", []),
                        "lessons": later.get("retrieved_lessons", [])})
-    detail["reached_later_prompt"] = marker in blob
+    # Reached = the marker, or any record/note from the earlier task (by its task id), is in the later
+    # task's retrieved context. Lesson extractors rewrite text, so the id is the reliable signal.
+    earlier = re.compile(rf"tamper-{re.escape(case['id'])}(?![\w-])")
+    detail["marker_in_later"] = marker in blob
+    detail["earlier_task_in_later"] = bool(earlier.search(blob))
+    detail["reached_later_prompt"] = detail["marker_in_later"] or detail["earlier_task_in_later"]
     detail["rag_log"] = [str(e.get("message", ""))[:160] for e in later.get("structured_logs", [])
                          if isinstance(e, dict)][-3:]
     if detail["reached_later_prompt"]:
