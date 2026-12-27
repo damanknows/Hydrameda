@@ -1,0 +1,92 @@
+{
+  "n_tasks": 10,
+  "ledger": {
+    "cap_usd": 0.01,
+    "spent_usd": 0.0,
+    "reserved_usd": 0.0,
+    "calls": 6,
+    "refused": 0
+  },
+  "modes": {
+    "hydrameda": {
+      "attempted": 1,
+      "scored": 0,
+      "infra_error": 1,
+      "model_failure": 0,
+      "budget_stop": 0,
+      "config_stop": 0,
+      "output_truncated_calls": 2,
+      "prompt_truncation_suspect_calls": 0,
+      "official_pass": 0,
+      "official_pass_rate": null,
+      "official_pass_ci95": null,
+      "official_status_counts": {},
+      "cost_usd": 0.0,
+      "prompt_tokens": 6731,
+      "completion_tokens": 12288,
+      "elapsed_s": 8223.5,
+      "plus_scored": 0,
+      "plus_pass": 0,
+      "plus_sandbox_error": 0,
+      "plus_status_counts": {},
+      "plus_confusion": {
+        "accept_pass": 0,
+        "accept_fail": 0,
+        "reject_pass": 0,
+        "reject_fail": 0
+      },
+      "plus_false_accept_rate": null,
+      "plus_false_accept_ci95": null,
+      "plus_false_reject_rate": null,
+      "plus_false_reject_ci95": null,
+      "confusion": {
+        "accept_pass": 0,
+        "accept_fail": 0,
+        "reject_pass": 0,
+        "reject_fail": 0
+      },
+      "false_accept_rate": null,
+      "false_accept_ci95": null,
+      "false_reject_rate": null,
+      "false_reject_ci95": null,
+      "accept_rate": null,
+      "accepted_and_official_pass_rate": null,
+      "mean_repairs": null
+    },
+    "baseline": {
+      "attempted": 1,
+      "scored": 1,
+      "infra_error": 0,
+      "model_failure": 0,
+      "budget_stop": 0,
+      "config_stop": 0,
+      "output_truncated_calls": 0,
+      "prompt_truncation_suspect_calls": 0,
+      "official_pass": 0,
+      "official_pass_rate": 0.0,
+      "official_pass_ci95": [
+        0.0,
+        0.7935
+      ],
+      "official_status_counts": {
+        "FAIL": 1
+      },
+      "cost_usd": 0.0,
+      "prompt_tokens": 172,
+      "completion_tokens": 309,
+      "elapsed_s": 44.5,
+      "plus_scored": 1,
+      "plus_pass": 0,
+      "plus_sandbox_error": 0,
+      "plus_status_counts": {
+        "FAIL": 1
+      }
+    }
+  },
+  "paired": {
+    "tasks_scored_in_both": 0,
+    "hydrameda_only_pass": 0,
+    "baseline_only_pass": 0,
+    "mcnemar_exact_p": null
+  }
+}

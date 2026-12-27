@@ -281,3 +281,44 @@ Earlier run directories cannot be resumed under it.
   can be timed alone. No Hydrameda prompt or logic changed.
 * The Cerebras probe at `330668b` returned HTTP 402 again (`~/hydrameda-bench/cerebras-pilot-2026-12-27/`,
   $0.00, no task call).
+
+## 15. Local pilot attempt 2 (2026-12-27): HumanEval/19 only. Verdict: not suitable
+
+Frozen version `04719d0`, clean tree. The record is in `benchmarks/pilot/2026-12-27-local-attempt2/`.
+
+* **First try interrupted.** Run directory `local-pilot-2026-12-27b`. The laptop was powered off from the
+  desktop at 02:20:18 (`journalctl`: *poweroff requested from client 'plasma-shutdown'*), 5 minutes into
+  the first model call. No call completed, so there is no result row. Kept in `interrupted-poweroff/`.
+* **Rerun.** Directory `local-pilot-2026-12-27c`, same commit, no code change, sleep inhibited.
+
+| Call | Role | max_tokens | Time | Timeout | In tok | Out tok | finish_reason | Error |
+|---|---|---|---|---|---|---|---|---|
+| 0 | architect | 4096 | 522 s | 1,119 s | 1,699 | 4,096 | length | none |
+| 1 | coder | 8192 | 1,870 s | 1,938 s | 5,032 | 8,192 | length | none |
+| 2 | repairer | 8192 | 1,939 s | 1,938 s | none | none | none | timeout |
+| 3 | repairer | 8192 | 1,939 s | 1,938 s | none | none | none | timeout |
+| 4 | repairer | 8192 | 1,939 s | 1,938 s | none | none | none | timeout |
+| baseline | one shot | 8192 | 42 s | 1,938 s | 172 | 309 | stop | none |
+
+* **Hydrameda:** 8,224 s in total. The pipeline stopped at `FAILED`:
+  - technical verification failed on `syntax_validation` in all 4 verifier runs;
+  - semantic compliance failed; specification fidelity passed;
+  - repair count 3.
+  Pipeline verdict REJECT. Runner outcome INFRA_ERROR, because model calls timed out (the rule in §13:
+  any transport error makes the row INFRA_ERROR). There is no official score.
+* **Cause.** Both completed calls fell into a repetition loop: ever longer `assert sort_numbers(...)`
+  lines until `max_tokens`. The spec reply is 19 KB and the coder reply is 39 KB. The truncated code
+  cannot parse. The repair calls then timed out while generating; the coder call ran at 4.4 tokens/s,
+  below the 5 tokens/s floor assumed in §13.
+* **Baseline:** 42 s, official FAIL and HumanEval+ FAIL (`candidate raised KeyError`). It gave the same
+  309-token reply and the same result in attempt 1, so the seed reproduces the baseline here.
+* **Conclusion: not suitable.** On this hardware, `qwen2.5-coder-3b-32k` cannot produce a final
+  Hydrameda verdict for this task within 45 minutes; it did not produce one at all. The other 9 tasks
+  were not run. This is a statement about this model on this CPU-only laptop. It measures nothing
+  about Hydrameda's false accept or false reject rate.
+* **Classification gap (reported, not fixed).** The timeouts here are caused by the model's own
+  runaway output, yet the row is INFRA_ERROR, and `--retry-infra` would retry it. Under the current
+  rule, a degenerate model can never produce a scored row.
+* **Resume gap (reported, not fixed).** `--resume` of a run interrupted mid-task tries to recreate
+  the same `-a1` unit directory and fails (`prepare_unit` without `exist_ok`). A new run directory was
+  used instead.
