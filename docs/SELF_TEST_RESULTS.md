@@ -15,7 +15,9 @@ those tests pass code that is actually wrong.
 * The model's own tests passed **5 of those 35 (tests A)** and **3 of 35 (tests B)**. These are about 14% and
   9%, and the 95% intervals are wide: roughly 3–27% and 0–19%.
 * **That low figure does not mean the tests are good.** Most of the suites are themselves wrong:
-  * 110 of 163 suites fail even the official reference solution.
+  * The figure holds for each set separately; the counts happen to match. In tests A, 110 of the 162
+    scored suites fail the official reference solution and 1 more times it out. In tests B, 110 of 163
+    fail and 1 times out.
   * As a result, the tests rejected **89 of 127 correct solutions (A)** and **84 of 128 (B)**.
   * Most wrong code was rejected by broken suites, not caught by good ones. Only 8 (A) and 6 (B) of the
     35 wrong solutions were rejected by a suite that passes the reference solution.
@@ -197,7 +199,7 @@ inspection, and /25 and /74, already counted above under B.
   individual verdicts. Rounds 2 and 3, if run later, will be reported separately whatever they show
   (Amendment 1).
 * **One small model.** This is qwen2.5-coder 3B, Q4_K_M, with a 4,096-token context. Its tests are mostly
-  wrong (110 of 163 suites fail the reference), so the low wrong-accept rate largely reflects suites that
+  wrong (110 suites in A and 110 in B fail the reference), so the low wrong-accept rate largely reflects suites that
   reject everything. A stronger model would write more valid tests, and its wrong-accept rate could be
   higher or lower.
 * **The model may have seen HumanEval in training.** That could inflate both the solution pass rate and the
@@ -212,6 +214,17 @@ inspection, and /25 and /74, already counted above under B.
   check for its own code.
 * **The intervals are wide** with 30–35 wrong solutions. "About 14%" could plausibly be anything from about
   3% to 27%.
+
+## Clarification (added later)
+
+* "110 of 163" was ambiguous. It is 110 in **each** set: 110 of the 162 scored tests-A suites (1 had
+  no verdict), and 110 of 163 tests-B suites. One more suite in each set times out on the reference. No
+  number changed.
+* A follow-up per-assert analysis and audit are in [SELF_TEST_REPORT.md](SELF_TEST_REPORT.md). It found
+  that on some inputs the original HumanEval reference solution disagrees with the HumanEval+ one: /124
+  is a reference bug, and most of the others are out-of-spec inputs. Judged by the HumanEval+ reference,
+  6 suites (3 in A, 3 in B) would pass instead of fail. The pre-registered results above use the original
+  reference, as the protocol specifies, and are unchanged.
 
 ## Reproducing
 
