@@ -78,6 +78,8 @@ def main(argv: list[str] | None = None, chat: experiment.Chat | None = None,
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--base", default=DEFAULT_BASE)
+    ap.add_argument("--seed-prefix-model", action="store_true",
+                    help="Amendment 2: prefix every seed with the model tag (new seeds per model)")
     ap.add_argument("--threads", type=int, default=None, help="Ollama num_thread per request")
     ap.add_argument("--parallel", type=int, default=1, help="concurrent generation requests")
     ap.add_argument("--score-parallel", type=int, default=4, help="concurrent scoring sandboxes")
@@ -114,10 +116,13 @@ def main(argv: list[str] | None = None, chat: experiment.Chat | None = None,
         options = dict(experiment.SETTINGS)
         if args.threads:
             options["num_thread"] = args.threads
+        prefix = args.model if args.seed_prefix_model else ""
+        rule = "sha256(f'{round}|{task_id}|{kind}')[:4] & 0x7fffffff"
         run.mkdir(parents=True)
         man = {"created": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "code": git_state(args.allow_dirty),
                "protocol": "docs/SELF_TEST_PROTOCOL.md", "prompt_version": prompts.prompt_version(),
-               "model": info, "options": options, "seed_rule": "sha256(f'{round}|{task_id}|{kind}')[:4] & 0x7fffffff",
+               "model": info, "options": options, "seed_prefix": prefix,
+               "seed_rule": rule.replace("f'{round}", f"f'{prefix}|{{round}}") if prefix else rule,
                "parallel": args.parallel, "score_parallel": args.score_parallel, "rounds": args.rounds,
                "max_hours": args.max_hours, "toy": args.toy, "task_ids": ids, "excluded": list(experiment.EXCLUDED),
                "datasets": {"humaneval": HUMANEVAL_SHA256, "humanevalplus": HUMANEVAL_PLUS_SHA256},
@@ -140,7 +145,8 @@ def main(argv: list[str] | None = None, chat: experiment.Chat | None = None,
         if store.read(rfile) is not None:
             continue
         for _ in range(3):  # passes over missing generation items (infrastructure failures only)
-            g = experiment.generate_round(run, chat, base, ids, rnd, man["options"], man["parallel"], guard, log)
+            g = experiment.generate_round(run, chat, base, ids, rnd, man["options"], man["parallel"], guard, log,
+                                         man.get("seed_prefix", ""))
             log(f"r{rnd} generation: {g['generated_now']} calls in {g['seconds']} s, {len(g['errors'])} errors")
             if not experiment.round_complete(run, ids, rnd, "gen"):
                 break

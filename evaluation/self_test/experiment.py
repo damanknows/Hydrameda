@@ -27,8 +27,10 @@ Chat = Callable[[str, dict[str, Any]], dict[str, Any]]
 Scorer = Callable[..., Any]
 
 
-def seed_for(rnd: int, task_id: str, kind: str) -> int:
-    return int.from_bytes(hashlib.sha256(f"{rnd}|{task_id}|{kind}".encode()).digest()[:4], "big") & 0x7FFFFFFF
+def seed_for(rnd: int, task_id: str, kind: str, prefix: str = "") -> int:
+    """prefix "" is the 3B rule; Amendment 2 runs pass the model tag so each model gets new seeds."""
+    key = f"{prefix}|{rnd}|{task_id}|{kind}" if prefix else f"{rnd}|{task_id}|{kind}"
+    return int.from_bytes(hashlib.sha256(key.encode()).digest()[:4], "big") & 0x7FFFFFFF
 
 
 def build_prompt(problem: dict[str, Any], kind: str, solution_code: str | None = None) -> str:
@@ -49,11 +51,12 @@ def solution_of(run: Path, rnd: int, task_id: str) -> parse.SolutionParse | None
     return parse.parse_solution(rec["reply"], rec["done_reason"]) if rec else None
 
 
-def gen_one(run: Path, chat: Chat, rnd: int, problem: dict[str, Any], kind: str, options: dict[str, Any]) -> dict[str, Any]:
+def gen_one(run: Path, chat: Chat, rnd: int, problem: dict[str, Any], kind: str, options: dict[str, Any],
+            seed_prefix: str = "") -> dict[str, Any]:
     task_id = problem["task_id"]
     sol = solution_of(run, rnd, task_id) if kind == "tests_b" else None
     prompt = build_prompt(problem, kind, sol.code if sol else None)
-    seed = seed_for(rnd, task_id, kind)
+    seed = seed_for(rnd, task_id, kind, seed_prefix)
     opts = {**options, "seed": seed}
     started = time.time()
     resp = chat(prompt, opts)
@@ -93,7 +96,8 @@ def _pool(jobs: list[Callable[[], Any]], workers: int, guard: Any, log: Callable
 
 
 def generate_round(run: Path, chat: Chat, problems: dict[str, dict[str, Any]], task_ids: list[str], rnd: int,
-                   options: dict[str, Any], parallel: int, guard: Any, log: Callable[[str], None]) -> dict[str, Any]:
+                   options: dict[str, Any], parallel: int, guard: Any, log: Callable[[str], None],
+                   seed_prefix: str = "") -> dict[str, Any]:
     t0 = time.time()
     total_done, all_errors = 0, []
     # Phase 1: solutions and tests A are independent of each other. Phase 2: tests B need the solution.
@@ -105,7 +109,7 @@ def generate_round(run: Path, chat: Chat, problems: dict[str, dict[str, Any]], t
                     continue
                 if kind == "tests_b" and store.read(store.gen_path(run, rnd, tid, "solution")) is None:
                     continue  # the solution itself failed for infrastructure reasons; redone on resume
-                jobs.append(functools.partial(gen_one, run, chat, rnd, problems[tid], kind, options))
+                jobs.append(functools.partial(gen_one, run, chat, rnd, problems[tid], kind, options, seed_prefix))
         d, e = _pool(jobs, parallel, guard, log, f"gen r{rnd}")
         total_done += d
         all_errors += e

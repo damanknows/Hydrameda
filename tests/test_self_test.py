@@ -487,3 +487,32 @@ def test_labelling_sheet_has_no_labels_and_agreement_kappa(tmp_path: Path) -> No
     p1 = tmp_path / "s1.csv"
     lab.write_sheet(rows, p1)
     assert lab.read_labels(p1) == {"C01": ""}
+
+
+def test_seed_prefix_gives_new_recorded_seeds_per_model(tmp_path: Path) -> None:
+    """Amendment 2: --seed-prefix-model gives each model new seeds; the 3B rule is unchanged."""
+    import hashlib
+
+    from evaluation.self_test import report
+
+    legacy = int.from_bytes(hashlib.sha256(b"1|HumanEval/0|solution").digest()[:4], "big") & 0x7FFFFFFF
+    assert experiment.seed_for(1, "HumanEval/0", "solution") == legacy
+    assert experiment.seed_for(1, "HumanEval/0", "solution", "qwen2.5-coder:7b") != legacy
+    assert experiment.seed_for(1, "HumanEval/0", "solution", "qwen2.5-coder:7b") != experiment.seed_for(
+        1, "HumanEval/0", "solution", "deepseek-coder:6.7b-instruct-q4_K_M")
+
+    out = tmp_path / "run"
+    log: list[tuple[str, int]] = []
+    argv = _args(out, "--rounds", "1", "--model", "qwen2.5-coder:7b", "--seed-prefix-model")
+    assert run.main(argv, chat=_fake_chat(log), scorer=_fake_scorer([])) == 0
+    man = json.loads((out / "manifest.json").read_text())
+    assert man["seed_prefix"] == "qwen2.5-coder:7b" and man["model"]["tag"] == "qwen2.5-coder:7b"
+    assert man["seed_rule"].startswith("sha256(f'qwen2.5-coder:7b|{round}|")
+    rec = store.read(store.gen_path(out, 1, "Toy/1", "tests_b"))
+    assert rec and rec["seed"] == experiment.seed_for(1, "Toy/1", "tests_b", "qwen2.5-coder:7b")
+    assert rec["seed"] != experiment.seed_for(1, "Toy/1", "tests_b")
+    assert report.integrity(out)["wrong_seed"] == 0
+    # Without the flag the manifest keeps the 3B rule.
+    out2 = tmp_path / "run2"
+    assert run.main(_args(out2, "--rounds", "1"), chat=_fake_chat([]), scorer=_fake_scorer([])) == 0
+    assert json.loads((out2 / "manifest.json").read_text())["seed_prefix"] == ""

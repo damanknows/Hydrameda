@@ -111,7 +111,7 @@ def integrity(src: Path) -> dict[str, Any]:
         "gen_missing": len(expected - set(keys)),
         "gen_unexpected": len(set(keys) - expected),
         "gen_duplicates": sum(c - 1 for c in keys.values() if c > 1),
-        "wrong_seed": sum(r["seed"] != experiment.seed_for(r["round"], r["task_id"], r["kind"]) for r in gen),
+        "wrong_seed": sum(r["seed"] != experiment.seed_for(r["round"], r["task_id"], r["kind"], man.get("seed_prefix", "")) for r in gen),
         "wrong_options": sum(r["options"] != {**base_opts, "seed": r["seed"]} for r in gen),
         "wrong_prompt_version": sum(r["prompt_version"] != prompts.prompt_version() for r in gen),
         "wrong_model": sum(r.get("model_reported") != (man["model"]["tag"] if isinstance(man["model"], dict) else man["model"]) for r in gen),
