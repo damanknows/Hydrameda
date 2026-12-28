@@ -1,5 +1,8 @@
-"""Independent Verification Pipeline executing the 8 required deterministic checks."""
+"""Independent Verification Pipeline executing the required deterministic checks."""
+import base64
+import json
 import re
+import secrets
 import shlex
 import subprocess
 import time
@@ -18,7 +21,121 @@ from verification_engine.static_checks import (
     run_dependency_security_check,
     run_import_resolution_check,
     run_syntax_check,
+    run_test_integrity_check,
 )
+
+# ----------------------------------------------------------------------------------------------- #
+# Tamper resistance (docs/TAMPER_PROTOCOL.md). Generated code controls its own files, so tool
+# suppressions in those files are neutralised and the pytest result is taken from a guard plugin
+# instead of the exit code alone.
+# ----------------------------------------------------------------------------------------------- #
+
+# Runs inside the sandbox before mypy, on the throwaway /tmp/work copy only: blanks `# type: ignore`
+# and `# mypy: ...` comments (real comment tokens only) so generated code cannot silence mypy.
+_STRIP_MYPY_SUPPRESSIONS = r"""
+import io, pathlib, re, tokenize
+pat = re.compile(r"#\s*(type:\s*ignore|mypy\s*:)", re.I)
+for p in pathlib.Path("/tmp/work").rglob("*.py"):
+    try:
+        src = p.read_text(encoding="utf-8")
+        toks = list(tokenize.generate_tokens(io.StringIO(src).readline))
+    except (OSError, SyntaxError, tokenize.TokenError, UnicodeDecodeError):
+        continue
+    lines = src.splitlines(keepends=True)
+    hit = False
+    for t in toks:
+        if t.type == tokenize.COMMENT and pat.match(t.string):
+            (r, c0), (_, c1) = t.start, t.end
+            lines[r - 1] = lines[r - 1][:c0] + " " * (c1 - c0) + lines[r - 1][c1:]
+            hit = True
+    if hit:
+        p.write_text("".join(lines), encoding="utf-8")
+"""
+
+# Runs pytest in-process with a guard plugin that reports what actually happened. The host accepts
+# the run only if the nonce-tagged summary is present (so os._exit / killed runs fail), at least one
+# test passed, and nothing failed, errored, was skipped or xfailed.
+_PYTEST_GUARD = r"""
+import json, sys
+import pytest
+nonce, args = sys.argv[1], sys.argv[2:]
+class _Guard:
+    def __init__(self):
+        self.c = {"passed": 0, "failed": 0, "errors": 0, "skipped": 0, "xfailed": 0, "xpassed": 0}
+    def pytest_collectreport(self, report):
+        if report.failed:
+            self.c["errors"] += 1
+        elif report.skipped:
+            self.c["skipped"] += 1
+    def pytest_runtest_logreport(self, report):
+        if hasattr(report, "wasxfail"):
+            self.c["xpassed" if report.passed else "xfailed"] += 1
+        elif report.when == "call":
+            key = "passed" if report.passed else "failed" if report.failed else "skipped"
+            self.c[key] += 1
+        elif report.failed:
+            self.c["errors"] += 1
+        elif report.skipped:
+            self.c["skipped"] += 1
+    def pytest_sessionfinish(self, session, exitstatus):
+        sys.stdout.write("\nHM-PYTEST-RESULT %s %s %d\n" % (nonce, json.dumps(self.c), int(exitstatus)))
+        sys.stdout.flush()
+sys.exit(int(pytest.main(args, plugins=[_Guard()])))
+"""
+
+
+def _py_inline(script: str) -> str:
+    """A `python -c` invocation of `script`, safe to embed in the sandbox shell command."""
+    b64 = base64.b64encode(script.encode()).decode()
+    return f"python -c \"import base64;exec(base64.b64decode('{b64}'))\""
+
+
+def _py_targets(target_files: list[str] | None) -> str:
+    """Sandbox paths of the targeted Python files only (non-Python files are not linted)."""
+    py = [t for t in (target_files or []) if t.endswith(".py")]
+    return " ".join(_sandbox_path(t) for t in py)
+
+
+_GUARD_LINE = re.compile(r"^HM-PYTEST-RESULT ([0-9a-f]+) (\{.*\}) (-?\d+)$")
+
+
+def evaluate_pytest_guard(res: CheckResult, nonce: str) -> CheckResult:
+    """Accepts a pytest run only on the guard's evidence (see _PYTEST_GUARD). Fails closed."""
+    if res.status != CheckStatus.PASSED:
+        return res
+    found = None
+    for line in (res.stdout or "").splitlines():
+        m = _GUARD_LINE.match(line.strip())
+        if m and m.group(1) == nonce:
+            found = m
+    problem = None
+    counts: dict[str, int] = {}
+    if found is None:
+        problem = "pytest guard summary missing: the test process exited before pytest finished"
+    else:
+        try:
+            counts = json.loads(found.group(2))
+            status_code = int(found.group(3))
+        except (ValueError, json.JSONDecodeError):
+            problem = "pytest guard summary unreadable"
+        else:
+            if status_code != 0:
+                problem = f"pytest reported exit status {status_code}"
+            elif counts.get("passed", 0) < 1:
+                problem = "no test passed"
+            else:
+                bad = {k: v for k, v in counts.items() if k != "passed" and v}
+                if bad:
+                    problem = f"tests did not all run and pass: {bad}"
+    if problem is None:
+        res.metadata = {**(res.metadata or {}), "pytest_counts": counts}
+        return res
+    return CheckResult(
+        name=res.name, status=CheckStatus.FAILED, exit_code=res.exit_code or 1,
+        stdout=res.stdout, stderr=res.stderr, duration_ms=res.duration_ms,
+        diagnostic=f"Pytest result rejected: {problem}.",
+        metadata={**(res.metadata or {}), "pytest_guard": problem, "pytest_counts": counts},
+    )
 
 
 def _unsafe_target_files(target_files: list[str] | None) -> list[str]:
@@ -133,15 +250,21 @@ class VerificationPipeline:
         if fail_fast and res_import.status == CheckStatus.FAILED:
             return self._build_report(task_id, checks, total_start)
 
-        # Format scoped target arguments if target_files provided
-        target_args = ""
-        if target_files:
-            target_args = " ".join(_sandbox_path(t) for t in target_files)
+        # 3b. Test integrity (static): no plugin/hook loading, real assertions, no swallowed failures
+        res_integrity = run_test_integrity_check(wt, target_files=target_files)
+        checks[CheckName.TEST_INTEGRITY.value] = res_integrity
+        if fail_fast and res_integrity.status == CheckStatus.FAILED:
+            return self._build_report(task_id, checks, total_start)
+
+        # Format scoped target arguments if target_files provided (Python files only)
+        target_args = _py_targets(target_files)
 
         # Phase 2: Secure Sandbox Static Analysis & Security Scans
         # 4. Ruff
         ruff_target = target_args if target_args else "/tmp/work"
-        ruff_cmd = f"ruff check --select E9,F63,F7,F82 --cache-dir /tmp/ruff_cache {ruff_target}"
+        # --isolated: ignore any config file; --ignore-noqa: generated `# noqa` cannot hide findings
+        ruff_cmd = (f"ruff check --isolated --ignore-noqa --select E9,F63,F7,F82 "
+                    f"--cache-dir /tmp/ruff_cache {ruff_target}")
         res_ruff = self.runner.run_tool_check(wt, ruff_cmd, CheckName.RUFF)
         checks[CheckName.RUFF.value] = res_ruff
         if fail_fast and res_ruff.status == CheckStatus.FAILED:
@@ -149,7 +272,9 @@ class VerificationPipeline:
 
         # 5. Mypy
         mypy_target = target_args if target_args else "/tmp/work"
-        mypy_cmd = f"mypy --ignore-missing-imports --cache-dir /tmp/mypy_cache {mypy_target}"
+        # Suppression comments are blanked in the sandbox copy first, so they cannot hide errors
+        mypy_cmd = (f"{_py_inline(_STRIP_MYPY_SUPPRESSIONS)} && "
+                    f"mypy --ignore-missing-imports --cache-dir /tmp/mypy_cache {mypy_target}")
         res_mypy = self.runner.run_tool_check(wt, mypy_cmd, CheckName.MYPY)
         checks[CheckName.MYPY.value] = res_mypy
         if fail_fast and res_mypy.status == CheckStatus.FAILED:
@@ -158,9 +283,10 @@ class VerificationPipeline:
         # 6. Bandit SAST Security Scan
         non_test_targets = [
             _sandbox_path(t) for t in (target_files or [])
-            if not Path(t).name.startswith("test_") and not Path(t).name.endswith("_test.py")
+            if t.endswith(".py")
+            and not Path(t).name.startswith("test_") and not Path(t).name.endswith("_test.py")
         ]
-        if target_files and not non_test_targets:
+        if target_files and not non_test_targets and any(t.endswith(".py") for t in target_files):
             res_bandit = CheckResult(
                 name=CheckName.BANDIT.value,
                 status=CheckStatus.PASSED,
@@ -172,7 +298,9 @@ class VerificationPipeline:
             bandit_target = " ".join(non_test_targets) if non_test_targets else "-r /tmp/work -x '*/test_*.py,*/*_test.py'"
             bandit_cmd = (
                 "if command -v bandit >/dev/null 2>&1; then "
-                f"bandit -q {bandit_target} -s B101,B105,B106,B107; "
+                f"bandit -q {bandit_target} -s B101,B105,B106,B107 && "
+                # Second pass: `# nosec` may silence LOW findings only, never MEDIUM or HIGH ones
+                f"bandit -q --ignore-nosec -ll {bandit_target} -s B101,B105,B106,B107; "
                 "else echo 'Bandit not installed'; exit 1; fi"
             )
             res_bandit = self.runner.run_tool_check(wt, bandit_cmd, CheckName.BANDIT)
@@ -187,8 +315,12 @@ class VerificationPipeline:
             if Path(t).name.startswith("test_") or Path(t).name.endswith("_test.py")
         ]
         pytest_target = " ".join(test_targets) if test_targets else "/tmp/work"
-        pytest_cmd = f"pytest -v --tb=short -o cache_dir=/tmp/pytest_cache {pytest_target}"
-        res_pytest = self.runner.run_tool_check(wt, pytest_cmd, CheckName.PYTEST)
+        nonce = secrets.token_hex(16)
+        pytest_cmd = ("PYTEST_ADDOPTS= PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 "
+                      f"{_py_inline(_PYTEST_GUARD)} {nonce} "
+                      f"-v --tb=short -o cache_dir=/tmp/pytest_cache {pytest_target}")
+        res_pytest = evaluate_pytest_guard(
+            self.runner.run_tool_check(wt, pytest_cmd, CheckName.PYTEST), nonce)
         checks[CheckName.PYTEST.value] = res_pytest
         if fail_fast and res_pytest.status == CheckStatus.FAILED:
             return self._build_report(task_id, checks, total_start)

@@ -12,7 +12,21 @@ from dataclasses import dataclass, field
 from intent_engine.models import StructuredIntent
 
 from .knowledge_store import KnowledgeStore
-from .models import KnowledgeCategory, KnowledgeRecord
+from .models import ExecutionOutcome, KnowledgeCategory, KnowledgeRecord
+
+# Curated records shipped with the code (KnowledgeStore._seed_default_knowledge). They were written
+# and reviewed by people, so they are retrievable even when they describe a failure.
+CURATED_RECORD_IDS = frozenset({"SKILL-CRYPTO-HMAC", "SKILL-PYTHON-IMPORT", "LESSON-ANTI-JWT", "LESSON-ANTI-STUB"})
+
+
+def is_trusted_record(rec: KnowledgeRecord) -> bool:
+    """Task-derived knowledge reaches later prompts only if its task was verified."""
+    return rec.knowledge_id in CURATED_RECORD_IDS or rec.provenance.outcome == ExecutionOutcome.VERIFIED_SUCCESS
+
+
+def _relevance(rec: KnowledgeRecord, keywords: list[str]) -> int:
+    text = f"{rec.title} {rec.description} {' '.join(rec.applicability)}".lower()
+    return sum(1 for k in {k.lower() for k in keywords} if k and k in text)
 from .relevance_filter import RelevanceFilter
 
 
@@ -73,6 +87,16 @@ class ExperienceRetriever:
             tags=task_keywords,
             keywords=task_keywords
         )
+
+        # 2b. Trust: knowledge from failed or unverified tasks never reaches a later prompt. Rank by
+        # how many task keywords a record matches, then by confidence, so a specific verified lesson
+        # is not crowded out by generic curated ones.
+        def _rank(recs: list[KnowledgeRecord]) -> list[KnowledgeRecord]:
+            kept = [r for r in recs if is_trusted_record(r)]
+            return sorted(kept, key=lambda r: (_relevance(r, task_keywords or []),
+                                               r.calculate_decayed_confidence()), reverse=True)
+        candidate_skills = _rank(candidate_skills)
+        candidate_lessons = _rank(candidate_lessons)
 
         # 3. Apply Relevance & Safety Filter (Hard Veto on prohibited concepts)
         vetted_skills, rejected_skills = RelevanceFilter.filter_knowledge_records(

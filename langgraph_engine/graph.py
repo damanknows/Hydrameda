@@ -34,7 +34,14 @@ from typing import Any, TypedDict
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, StateGraph
 from langgraph.types import Command, interrupt
-from preprocessor import ObsidianRAG, create_isolated_worktree, extract_ast_skeleton, validate_task_id
+from preprocessor import (
+    ObsidianRAG,
+    create_isolated_worktree,
+    extract_ast_skeleton,
+    mark_note_verified,
+    trust_front_matter,
+    validate_task_id,
+)
 
 try:
     from fidelity import (
@@ -725,7 +732,10 @@ def node_architect(state: HydramedaState) -> HydramedaState:
         spec_path = Path(vault_path_env) / "Specs" / f"{state.get('task_id', 'task')}.md"
         try:
             spec_path.parent.mkdir(parents=True, exist_ok=True)
-            spec_path.write_text(spec, encoding="utf-8")
+            # Unapproved specs are labelled unverified, so retrieval ignores them until the task's
+            # change is verified and approved (see the consolidator).
+            spec_path.write_text(trust_front_matter(False, str(state.get("task_id", "task"))) + spec,
+                                 encoding="utf-8")
         except OSError as write_err:
             log_event(state, node, "WARN", f"Could not write spec to vault: {write_err}")
 
@@ -1798,7 +1808,10 @@ def node_consolidator(state: HydramedaState) -> HydramedaState:
 
     vault_root = Path(os.getenv("OBSIDIAN_VAULT_PATH", str(Path.home() / "ObsidianVault")))
     report_path = vault_root / "Lessons-Learned" / f"{state.get('task_id', 'task')}-report.md"
-    report = (
+    # Only a verified, approved and committed task is trusted memory; every other report is kept for
+    # people to read but labelled unverified, so it never reaches a later prompt.
+    trusted = state.get("consolidation_status") == "COMPLETED" and state.get("status") == "PASSED"
+    report = trust_front_matter(trusted, str(state.get("task_id", "task"))) + (
         f"# Hydrameda Task Report: {state.get('task_id')}\n"
         f"- **Timestamp:** {time.strftime('%Y-%m-%d %H:%M:%S')}\n"
         f"- **Prompt:** {state.get('user_prompt')}\n"
@@ -1812,6 +1825,8 @@ def node_consolidator(state: HydramedaState) -> HydramedaState:
         report_path.parent.mkdir(parents=True, exist_ok=True)
         report_path.write_text(report, encoding="utf-8")
         state["final_report"] = report
+        if trusted:
+            mark_note_verified(vault_root / "Specs" / f"{state.get('task_id', 'task')}.md")
 
         rag = ObsidianRAG()
         rag.sync_vault()

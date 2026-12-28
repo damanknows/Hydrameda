@@ -4,6 +4,7 @@ Hydrameda OpenAI-Compatible Token-Optimizing Gateway (Port 4000)
 Intercepts Cursor IDE & n8n /v1/chat/completions requests, compresses prompt context,
 injects concise epistemic rules, and routes via Cerebras -> Groq with streaming support.
 """
+import hmac
 import json
 import os
 import re
@@ -18,18 +19,22 @@ from openai import OpenAI
 
 HYDRAMEDA_ROOT = Path(os.getenv("HYDRAMEDA_ROOT", Path.home() / "hydrameda"))
 env_vars = {**dotenv_values(HYDRAMEDA_ROOT / ".env"), **os.environ}
-MASTER_KEY = env_vars.get("LITELLM_MASTER_KEY", "sk-hydrameda-local-key")
+# No built-in default: a published default key would let anyone on the host use the gateway.
+MASTER_KEY = (env_vars.get("LITELLM_MASTER_KEY") or "").strip()
+MIN_KEY_LENGTH = 16
+# Values that were published in this repository's examples; never accepted as a key.
+PUBLISHED_KEYS = frozenset({"sk-hydrameda" + "-local-key"})
 
 app = FastAPI(title="Hydrameda Token-Optimizing OpenAI Gateway")
 
 def verify_token(authorization: str | None) -> None:
-    """Enforces Bearer token authentication against MASTER_KEY."""
-    if not MASTER_KEY:
-        return
+    """Enforces Bearer token authentication against MASTER_KEY. Fails closed without a key."""
+    if not MASTER_KEY or MASTER_KEY in PUBLISHED_KEYS:
+        raise HTTPException(status_code=503, detail="Gateway has no usable LITELLM_MASTER_KEY configured; refusing requests")
     if not authorization:
         raise HTTPException(status_code=401, detail="Missing Authorization header")
     scheme, _, token = authorization.partition(" ")
-    if scheme.lower() != "bearer" or token.strip() != MASTER_KEY:
+    if scheme.lower() != "bearer" or not hmac.compare_digest(token.strip().encode(), MASTER_KEY.encode()):
         raise HTTPException(status_code=401, detail="Invalid API Key")
 
 
@@ -144,7 +149,21 @@ async def chat_completions(request: Request):
 
     raise HTTPException(status_code=502, detail=f"All upstream providers failed: {last_err}")
 
+def startup_key_error(key: str) -> str | None:
+    """Why the gateway must not start with this key, or None if it may."""
+    if not key:
+        return "LITELLM_MASTER_KEY is not set (no default key is provided)"
+    if key in PUBLISHED_KEYS:
+        return "LITELLM_MASTER_KEY is the example value published in this repository; generate your own"
+    if len(key) < MIN_KEY_LENGTH:
+        return f"LITELLM_MASTER_KEY is shorter than {MIN_KEY_LENGTH} characters"
+    return None
+
+
 if __name__ == "__main__":
+    problem = startup_key_error(MASTER_KEY)
+    if problem:
+        raise SystemExit(f"Refusing to start the Hydrameda gateway: {problem}.")
     host = os.getenv("GATEWAY_HOST", "127.0.0.1")
     port = int(os.getenv("GATEWAY_PORT", "4001"))
     uvicorn.run(app, host=host, port=port)

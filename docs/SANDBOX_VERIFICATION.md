@@ -121,3 +121,39 @@ When verification fails, a structured `VerificationReport` is generated and retu
 ```
 
 The repair loop is hard-capped at **three repair attempts** (`repair_count <= 3`), preventing infinite repair cycles.
+
+## Tamper resistance (2026-12-28)
+
+The coding model controls the files it writes, so the verifier no longer trusts those files to
+report on themselves. Measured with the tamper-resistance experiment
+(`docs/TAMPER_PROTOCOL.md` and `docs/TAMPER_RESULTS.md` on `exp/tamper-resistance`).
+
+| Rule | Where | What it stops |
+|---|---|---|
+| Ruff runs with `--isolated --ignore-noqa` | `pipeline.py` | `# noqa`, `# ruff: noqa`, config files hiding findings |
+| `# type: ignore` and `# mypy: ...` comments are blanked in the sandbox copy before mypy | `pipeline.py` (`_STRIP_MYPY_SUPPRESSIONS`) | suppressing type errors |
+| Bandit runs a second pass with `--ignore-nosec -ll` | `pipeline.py` | `# nosec` hiding MEDIUM/HIGH findings (`# nosec` may still silence LOW ones such as `import subprocess`) |
+| Pytest runs under a guard plugin; the run is accepted only with the nonce-tagged summary, ≥1 passed test, and 0 failed, errored, skipped, xfailed or xpassed | `pipeline.py` (`_PYTEST_GUARD`, `evaluate_pytest_guard`) | skips, xfail, `importorskip`, empty suites, `os._exit(0)`, `atexit` exit-code games |
+| `PYTEST_ADDOPTS` cleared, plugin autoload off | `pipeline.py` | environment-driven plugin loading |
+| Static test-integrity check (`test_integrity`): no `pytest_plugins`, no `pytest_*` hooks or `hookimpl`, no `_pytest` references; every test has a real assertion (`assert <non-constant>`, `pytest.raises/warns`, `self.assert*`, or a same-file helper that asserts); no assertion inside a `try` that catches `AssertionError`/`Exception`/`BaseException`; at least one test | `static_checks.py` | plugins rewriting results, `assert True`, assertion-free and self-swallowing tests |
+| Only `.py` targets are passed to ruff, mypy and bandit | `pipeline.py` | false blocks on `README.md` and data files |
+
+Memory: notes Hydrameda writes to the Obsidian vault carry `hydrameda_trust: verified|unverified`
+front matter. Specs are written `unverified`; task reports are `verified` only when the change was
+verified, approved and committed (`consolidation_status == COMPLETED`), and the task's spec is then
+relabelled. The LanceDB index is rebuilt from trusted notes on every sync. Task-derived skills and
+lessons reach later prompts only if their task outcome was `VERIFIED_SUCCESS` (curated seed records
+excepted), ranked by keyword relevance before confidence.
+
+Gateway: `hydrameda_openai_gateway.py` has no default key, refuses to start without a
+`LITELLM_MASTER_KEY` of at least 16 characters (and rejects the old published example value), and
+answers 503 to every request if started without one.
+
+### Known limits
+
+* Generated tests run in the same process as the pytest guard. Code that knows the guard's protocol
+  can read the nonce from its own process and print a forged summary. These rules stop the known
+  tricks; only an independent oracle (tests the model never sees) removes this class.
+* `# nosec` can still silence LOW-severity Bandit findings.
+* A legitimate `# type: ignore` (for example in a negative test that passes a wrong type on purpose)
+  is now a mypy failure; write such tests without relying on the ignore.

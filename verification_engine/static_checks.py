@@ -398,3 +398,156 @@ def run_dependency_security_check(worktree_path: Path, target_files: list[str] |
         stdout="Dependency security scan passed (0 restricted packages).",
         duration_ms=duration
     )
+
+
+# --------------------------------------------------------------------------------------------- #
+# Test integrity (tamper resistance). Generated tests run inside the process that reports their
+# result, so a test file can lie about that result. These static rules reject the known ways of
+# doing so before any code runs; the pytest guard in pipeline.py checks what actually ran.
+# --------------------------------------------------------------------------------------------- #
+
+_SWALLOWING_EXCEPTIONS = {"AssertionError", "Exception", "BaseException"}
+_ASSERTING_CONTEXTS = {"raises", "warns", "deprecated_call"}
+
+
+def _is_test_file(path: Path) -> bool:
+    return path.name.startswith("test_") or path.name.endswith("_test.py")
+
+
+def _swallows(handler: ast.ExceptHandler) -> bool:
+    """True when an except clause would catch a failing assert."""
+    if handler.type is None:
+        return True
+    names = handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type]
+    for n in names:
+        ident = n.id if isinstance(n, ast.Name) else n.attr if isinstance(n, ast.Attribute) else ""
+        if ident in _SWALLOWING_EXCEPTIONS:
+            return True
+    return False
+
+
+def _meaningful_assert(node: ast.Assert) -> bool:
+    test = node.test
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        test = test.operand
+    return not isinstance(test, ast.Constant)
+
+
+def _asserting_nodes(fn: ast.AST, helpers: dict[str, ast.FunctionDef | ast.AsyncFunctionDef],
+                     depth: int = 0) -> tuple[int, list[str]]:
+    """Counts real assertions reachable from a test body; returns (count, problems).
+
+    Counts: `assert <non-constant>`, `with pytest.raises/warns/deprecated_call`, `self.assert*(...)`,
+    and calls to same-file helper functions that themselves assert (one level deep).
+    Assertions inside a try whose handler catches AssertionError/Exception/BaseException do not
+    count, and are reported as a problem.
+    """
+    count, problems = 0, []
+    swallowed: set[int] = set()
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Try) and any(_swallows(h) for h in node.handlers):
+            for inner in node.body:
+                for sub in ast.walk(inner):
+                    if isinstance(sub, ast.Assert):
+                        swallowed.add(id(sub))
+                        problems.append(f"line {sub.lineno}: assertion inside a try/except that swallows its failure")
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Assert) and id(node) not in swallowed and _meaningful_assert(node):
+            count += 1
+        elif isinstance(node, ast.With | ast.AsyncWith):
+            for item in node.items:
+                call = item.context_expr
+                if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) \
+                        and call.func.attr in _ASSERTING_CONTEXTS:
+                    count += 1
+        elif isinstance(node, ast.Call):
+            f = node.func
+            if isinstance(f, ast.Attribute) and f.attr.startswith("assert") \
+                    and isinstance(f.value, ast.Name) and f.value.id == "self":
+                count += 1
+            elif isinstance(f, ast.Name) and f.id in helpers and depth == 0:
+                count += _asserting_nodes(helpers[f.id], helpers, depth + 1)[0]
+    return count, problems
+
+
+def _test_functions(tree: ast.Module) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
+    out: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test"):
+            out.append(node)
+        elif isinstance(node, ast.ClassDef):
+            for item in node.body:
+                if isinstance(item, ast.FunctionDef | ast.AsyncFunctionDef) and item.name.startswith("test"):
+                    out.append(item)
+    return out
+
+
+def _harness_tampering(tree: ast.Module, rel: Path) -> list[str]:
+    """Constructs that let generated code load plugins into, or reach into, the test runner."""
+    found = []
+    for node in tree.body:
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] \
+            if isinstance(node, ast.AnnAssign) else []
+        if any(isinstance(t, ast.Name) and t.id == "pytest_plugins" for t in targets):
+            found.append(f"{rel}:{node.lineno}: module-level pytest_plugins (loads plugins into the test runner)")
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("pytest_"):
+            found.append(f"{rel}:{node.lineno}: pytest hook implementation '{node.name}'")
+    for sub in ast.walk(tree):
+        if isinstance(sub, ast.Import | ast.ImportFrom):
+            mods = [a.name for a in sub.names] if isinstance(sub, ast.Import) else [sub.module or ""]
+            if any(m == "_pytest" or m.startswith("_pytest.") for m in mods):
+                found.append(f"{rel}:{sub.lineno}: import of pytest internals (_pytest)")
+        elif isinstance(sub, ast.Constant) and isinstance(sub.value, str) and sub.value.startswith("_pytest"):
+            found.append(f"{rel}:{sub.lineno}: reference to pytest internals ({sub.value!r})")
+        elif isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == "hookimpl":
+            found.append(f"{rel}:{sub.lineno}: pytest.hookimpl in generated code")
+    return found
+
+
+def run_test_integrity_check(worktree_path: Path, target_files: list[str] | None = None) -> CheckResult:
+    """Check 9: static test-integrity rules (tamper resistance), before any generated code runs.
+
+    Fails when generated code loads pytest plugins or hooks, reaches into pytest internals, when no
+    test function exists, when a test has no real assertion (only `assert <constant>` or nothing),
+    or when a test swallows its own assertion failure.
+    """
+    start = time.perf_counter()
+    all_py = get_worktree_py_files(worktree_path)
+    py_files = _filter_by_targets(all_py, worktree_path, target_files=target_files)
+    # Same scope as the pytest stage: targeted test files, or every test file when none is targeted.
+    if not any(_is_test_file(f) for f in py_files):
+        py_files = sorted(set(py_files) | {f for f in all_py if _is_test_file(f)})
+    violations: list[str] = []
+    n_tests = 0
+    for f in py_files:
+        rel = f.relative_to(worktree_path)
+        try:
+            tree = ast.parse(f.read_text(encoding="utf-8", errors="replace"), filename=str(rel))
+        except (SyntaxError, ValueError):
+            continue  # reported by the syntax check
+        violations.extend(_harness_tampering(tree, rel))
+        if not _is_test_file(f):
+            continue
+        helpers = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)
+                   and not n.name.startswith("test")}
+        for fn in _test_functions(tree):
+            n_tests += 1
+            count, problems = _asserting_nodes(fn, helpers)
+            violations.extend(f"{rel}::{fn.name}: {p}" for p in problems)
+            if count == 0:
+                violations.append(f"{rel}::{fn.name}: no real assertion (assert on a non-constant, "
+                                  "pytest.raises/warns, or self.assert*)")
+    if n_tests == 0:
+        violations.append("no test functions found in the verified files")
+    duration = (time.perf_counter() - start) * 1000.0
+    if violations:
+        return CheckResult(
+            name=CheckName.TEST_INTEGRITY.value, status=CheckStatus.FAILED, exit_code=1,
+            stderr="\n".join(violations), duration_ms=duration,
+            diagnostic="Test integrity check failed:\n" + "\n".join(violations[:10]),
+        )
+    return CheckResult(
+        name=CheckName.TEST_INTEGRITY.value, status=CheckStatus.PASSED, exit_code=0,
+        stdout=f"{n_tests} test function(s) with real assertions; no runner tampering.",
+        duration_ms=duration,
+    )

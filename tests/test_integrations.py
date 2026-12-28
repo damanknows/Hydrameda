@@ -33,6 +33,7 @@ def test_ast_skeleton_ignores_hidden_and_virtualenvs(tmp_path):
 
 def test_gateway_token_verification(monkeypatch):
     import hydrameda_openai_gateway as gw
+    monkeypatch.setattr(gw, "MASTER_KEY", "test-gateway-key-0123456789")
 
     # Valid token passes
     gw.verify_token(f"Bearer {gw.MASTER_KEY}")

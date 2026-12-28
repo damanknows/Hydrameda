@@ -79,6 +79,39 @@ def extract_ast_skeleton(repo_path: str, max_chars: int = 5000) -> str:
     return "\n".join(lines)[:max_chars]
 
 
+# Notes Hydrameda writes carry a trust label in YAML front matter. Only notes that are not labelled
+# `unverified` are indexed for retrieval, so failed or unapproved task output never reaches a later
+# prompt. Notes without the label (written by a person) are indexed as before.
+TRUST_KEY = "hydrameda_trust"
+_UNTRUSTED_RE = re.compile(r"\A---\s*\n(?:(?!---).*\n)*?" + TRUST_KEY + r":\s*unverified\s*$", re.MULTILINE)
+
+
+def trust_front_matter(trusted: bool, task_id: str) -> str:
+    """Front matter that labels a Hydrameda-written note as verified or unverified."""
+    level = "verified" if trusted else "unverified"
+    return f"---\n{TRUST_KEY}: {level}\nhydrameda_task: {task_id}\n---\n"
+
+
+def note_is_untrusted(text: str) -> bool:
+    return bool(_UNTRUSTED_RE.match(text))
+
+
+def mark_note_verified(path: Path) -> None:
+    """Relabels an unverified Hydrameda note as verified (used after verified, approved consolidation)."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return
+    if note_is_untrusted(text):
+        path.write_text(text.replace(f"{TRUST_KEY}: unverified", f"{TRUST_KEY}: verified", 1), encoding="utf-8")
+
+
+def trusted_vault_notes(vault_path: Path) -> list[Path]:
+    """Markdown notes eligible for retrieval: not in hidden folders, not labelled unverified."""
+    notes = [f for f in vault_path.rglob("*.md") if not any(p.startswith(".") for p in f.parts)]
+    return [f for f in notes if not note_is_untrusted(f.read_text(encoding="utf-8", errors="ignore"))]
+
+
 class ObsidianRAG:
     def __init__(self, vault_path: Path = OBSIDIAN_VAULT):
         self.vault_path = vault_path
@@ -87,7 +120,7 @@ class ObsidianRAG:
         self.table_name = "obsidian_notes"
 
     def sync_vault(self) -> int:
-        md_files = [f for f in self.vault_path.rglob("*.md") if not any(p.startswith(".") for p in f.parts)]
+        md_files = trusted_vault_notes(self.vault_path)
         if not md_files:
             seed_file = self.vault_path / "Specs" / "hydrameda-architecture.md"
             seed_file.parent.mkdir(parents=True, exist_ok=True)
@@ -110,15 +143,12 @@ class ObsidianRAG:
             })
 
         existing_tables = self.db.list_tables() if hasattr(self.db, "list_tables") else self.db.table_names()
+        # Rebuild the index from the trusted notes every time, so notes that are deleted or labelled
+        # unverified after an earlier sync are removed from retrieval too.
         if self.table_name not in existing_tables:
             self.db.create_table(self.table_name, data=records)
         else:
-            tbl = self.db.open_table(self.table_name)
-            try:
-                tbl.merge_insert("path").when_matched_update_all().when_not_matched_insert_all().execute(records)
-            except Exception:  # noqa: BLE001 - Fallback to table overwrite if schema changed
-                # Fallback to table creation if schema changed
-                self.db.create_table(self.table_name, data=records, mode="overwrite")
+            self.db.create_table(self.table_name, data=records, mode="overwrite")
         return len(records)
 
     def query(self, query_text: str, top_k: int = 2) -> str:
