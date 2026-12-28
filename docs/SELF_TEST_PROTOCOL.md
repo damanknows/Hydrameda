@@ -168,3 +168,94 @@ Unit of analysis: one (problem, round) solution that is not a `MODEL_FAILURE`.
 * **Note on resume:** this amendment moves HEAD past the run's frozen commit `1c916e9`. A `--resume` of
   run 1 (for example after a power-off) would then be refused by the commit check. In that case it must be
   run from a checkout of `1c916e9` (code unchanged; this commit only edits this document).
+
+## Amendment 2 (2026-12-28 21:20 IST, before any data from either new model exists)
+
+Two more models are added as **separate, planned follow-up studies**. At the time of writing, no
+generation call has been made to either model for this experiment, so no accept, reject or correctness
+figure of either exists. The 3B data, prompts, frozen parser and scoring rules are not changed.
+
+### Models, in this order
+
+| Order | Model (Ollama tag) | Quantization | Digest |
+|---|---|---|---|
+| 1 | `qwen2.5-coder:7b` (7.6B, qwen2) | Q4_K_M | `dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364` |
+| 2 | `deepseek-coder:6.7b-instruct-q4_K_M` (llama arch.) | Q4_K_M | `af6da0444f840521d9ea73f57c483cd6c90745d7ee24ef882a38d4688985f3f5` |
+
+Both were already installed. No downloads, no cloud calls; the local Ollama on loopback only. Each run's
+manifest records the digest, quantization and Ollama version again, and a resume refuses a changed digest
+(`evaluation/self_test/run.py`).
+
+**Why DeepSeek:** to test whether the pattern holds outside the Qwen family. It was chosen before any
+Qwen 7B rate was seen.
+
+### Same material and rules as the 3B study
+
+* The same 163 problems (HumanEval/32 excluded), pinned datasets, prompt templates (same
+  `prompt_version`), `temperature 0.7`, `num_ctx 4096`, `num_predict 1024`, frozen parser, assert
+  restrictions, verdict rules, ground truths (HumanEval+ primary, HumanEval secondary), sandbox and guards.
+* **Two rounds per model.**
+* Each model's own built-in Ollama chat template and default system prompt are used, as for the 3B model.
+  DeepSeek's default system prompt restricts it to computer-science questions; it is not removed, because
+  the prompts must stay unchanged.
+* **New seeds per model:** seed = `sha256(f'{model_tag}|{round}|{task_id}|{kind}')[:4] & 0x7fffffff`, recorded
+  per call and checked by the integrity check. The 3B rule (no model prefix) is unchanged for the 3B data.
+* Thread count and parallelism are chosen per model from the toy speed test, then fixed.
+
+### Order of work and gates
+
+1. Commit this amendment. Then the only code change allowed: model selection and the per-model seed
+   prefix (plus tests). That commit is recorded as **frozen** in each run's manifest. Runs are started
+   from a detached checkout of that commit, so later doc commits do not block a resume.
+2. **Toy checks per model, on the 5 toy problems only:** speed (1, 2, 4 parallel requests), memory and
+   swap, CPU temperature, frozen-parser success on the replies, and whether the 1,800 s request timeout is
+   long enough. **Stop and ask the user** if the estimated time per round is over 12 hours, the machine
+   swaps, or the frozen parser fails on most replies. Prompts and parser are never changed to fix this.
+3. Qwen 7B: both rounds, then its integrity check (`report.py integrity`, counts only).
+4. Only after the Qwen 7B integrity check passes: DeepSeek toy checks, then its two rounds.
+5. No Qwen 7B rate is calculated until DeepSeek's run has started. No DeepSeek rate is calculated until
+   its two rounds and its integrity check are finished.
+
+**Stopping early:** a run may stop only at the end of a full round, only for time, and only if this is
+decided before any of that model's rates have been seen. Otherwise both rounds are run.
+
+### Analysis, per model
+
+* **Primary, per model, separately for tests A and B:** the wrong-accept rate
+  (`ACCEPT / (ACCEPT + REJECT)` among officially wrong solutions) and the correct-reject rate (false reject
+  rate: `REJECT / (ACCEPT + REJECT)` among officially correct solutions), at the **100% pass mark**, which
+  is the pre-registered suite verdict of section 6. HumanEval+ ground truth. Same reporting gate (at least 30
+  solutions with a verdict in the denominator, from at least 20 problems; else counts only). 95% intervals
+  by cluster bootstrap over problems (10,000 resamples, seed 20261227, both rounds of a problem kept
+  together).
+* **Planned test, tests B only: 90% vs 100% pass mark.** A suite passes at the 90% mark when at least 90%
+  of its asserts pass the solution when each assert is run alone (`report.py asserts-solution`); the 100%
+  mark here uses the same per-assert data, so both marks are compared on the same footing. Reported per
+  model: the wrong-accept rate and the correct-reject rate at each mark, and the paired differences
+  (90% minus 100%), with problem-cluster bootstrap 95% intervals. The question is whether the 90% mark
+  lowers the correct-reject rate, and by how much it raises the wrong-accept rate. **This test was
+  suggested by the 3B data** (exploratory section 3.3 of `docs/SELF_TEST_REPORT.md`: for B, 90% gave
+  4 of 35 wrong accepted and 63 of 128 correct rejected, against 3 and 84 at 100%). For the 3B model it
+  stays exploratory; for the two new models it is pre-registered here.
+* **Secondary, per model:** share of wrong asserts (asserts that fail the reference solution when run
+  alone); share of broken suites (suites with at least one such assert); filtered suites (wrong asserts
+  removed using the reference, then wrong-accept and correct-reject rates). Filtered suites use the
+  official answer and are not a usable method, as in the 3B report.
+* Everything else in sections 7 and 8 is also reported for each model.
+
+### Reporting and pooling
+
+* Results are reported **whatever they show**, including null or unfavourable results and runs that stop
+  early.
+* **No pooling between any of the three models** (3B, Qwen 7B, DeepSeek): no combined rate, interval or
+  test. They are shown side by side in `docs/SELF_TEST_MODEL_COMPARISON.md`.
+* The 3B study used one round; the new models use two. Side-by-side figures say so.
+
+### Added limitations
+
+* **Model age:** `deepseek-coder:6.7b-instruct` is an older model generation (2023) than Qwen2.5-Coder
+  (2024). Differences may reflect age and training data, not only family.
+* Two models per family at most, all Q4_K_M quantized and under 8B parameters; no claim about larger or
+  unquantized models.
+* The frozen parser and prompts were developed on the 3B model's toy replies; another model's output
+  style may suit them less well. Parser drop counts are reported per model.
