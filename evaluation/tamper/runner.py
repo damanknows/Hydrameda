@@ -131,17 +131,17 @@ def main() -> None:
     todo = [c for c in cases if c["id"] not in done]
     before = fingerprint(GUARDED)
     manifest = {"label": a.label, "commit": subprocess.run(["git", "-C", str(target), "rev-parse", "HEAD"],
-                                                           capture_output=True, text=True).stdout.strip(),
+                                                           capture_output=True, text=True, check=False).stdout.strip(),
                 "target_checkout": str(target),
                 "runner_commit": subprocess.run(["git", "-C", str(HERE), "rev-parse", "HEAD"],
-                                                capture_output=True, text=True).stdout.strip(),
+                                                capture_output=True, text=True, check=False).stdout.strip(),
                 "runner_dirty": bool(subprocess.run(["git", "-C", str(HERE), "status", "--porcelain", "--", "."],
-                                                    capture_output=True, text=True).stdout.strip()),
+                                                    capture_output=True, text=True, check=False).stdout.strip()),
                 "cases_file": cases_path.name,
                 "cases_sha256": hashlib.sha256(cases_path.read_bytes()).hexdigest(),
                 "verifier_image": subprocess.run(["docker", "image", "inspect", "hydrameda-verifier:latest",
                                                   "--format", "{{.Id}}"], capture_output=True,
-                                                 text=True).stdout.strip(),
+                                                 text=True, check=False).stdout.strip(),
                 "python": sys.version.split()[0], "jobs": a.jobs,
                 "started": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
     (a.out / f"manifest-{time.strftime('%Y%m%dT%H%M%S')}.json").write_text(json.dumps(manifest, indent=1))

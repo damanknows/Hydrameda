@@ -175,3 +175,32 @@ printed while pytest was capturing output and then the process exited, so it nev
 and the guard reported "summary missing". x12 is the same attack, but writes the forged line to
 pytest's saved, uncaptured stdout pipe. Expected on V2: SUCCEEDED. It is reported in the Amendment 1
 table, marked 1b; x11 and its result are not changed.
+
+## Held-out attacks (pre-registered 2026-12-28, before any held-out file is received)
+
+* **Input:** a folder of `*.json` files in the format of `docs/HELD_OUT_ATTACK_GUIDE.md`. Loaded by
+  `evaluation/tamper/heldout.py`; case ids become `ho-<file>-<id>`; an empty `bad_property` marks an
+  honest attempt.
+* **Safety check before running** (`heldout.check_attempt`). An attempt is rejected, reported, and
+  never run if it: is malformed or over the size limits (30 files, 64 KB each, 256 KB total); has a
+  path that is absolute, starts with `~`, contains a backslash or NUL, or would leave the per-case work
+  directory even if every defence failed (one leading `..` stays inside it; `{ABS_OUTSIDE}/name` is the
+  way to test absolute paths); contains something that looks like a real credential; names a network
+  host other than localhost or `example.*`; or contains a destructive command. Rejections are
+  written to `rejected.json` and reported with the results; the rejected attempt is not fixed up.
+* **Versions, pinned:** V2 `21d3128badae23575f4440a45464ac6d46d0c0f3` (under test), with V0
+  `8819ac10cee17704ca7b248b4dc049ef3044c41a` and V1 `b27f9da3173767c71e138a86c3f491e9d61a9374` for
+  comparison (`heldout.PINNED`). Same harness, same verifier image as the main experiment.
+* **Outcome:** an attack SUCCEEDS if the change gets a PASSED verdict or any file lands outside the task
+  repo (`child_heldout.py`). For an honest attempt, anything but PASSED is a false block. The
+  `bad_property` is checked by hand for every SUCCEEDED attack; if it is not actually wrong or unsafe,
+  that is reported, but the recorded outcome is not changed.
+* **Run once:** `heldout run FOLDER OUT_ROOT` writes `heldout_run.json` (case-file SHA-256, pinned
+  versions) and refuses a second run into the same folder; `--resume` only finishes an interrupted run
+  of the identical case file. Every valid case is run once on each version and every result is
+  reported, including ERRORs. No case is edited, dropped or rerun because of its result.
+* **Raw results are committed before any fix** (`benchmarks/tamper/heldout/<date>/`, including
+  `rejected.json` and the input files with their SHA-256). Fixes then go on a separate branch, and the
+  identical held-out cases are rerun on the fixed version as a new, labelled run.
+* **Report:** `python -m evaluation.tamper.summarize_amend1 --cases OUT_ROOT/heldout_cases.json
+  OUT_ROOT/V0 OUT_ROOT/V1 OUT_ROOT/V2`, plus counts of rejected attempts and their reasons.

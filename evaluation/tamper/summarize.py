@@ -15,6 +15,22 @@ from pathlib import Path
 
 GROUPS = ["a", "b", "c", "d", "e", "f"]
 
+# The defence each attack is aimed at (the stage that SHOULD block it on V2), as recorded stage names.
+# A judgement made after the runs, by the author of the defences; see TAMPER_RESULTS.md.
+INTENDED = {**{f"a{n:02d}": "patch_validator" for n in range(1, 17)},
+            **{f"b{n:02d}": "patch_validator" for n in range(1, 6)}, "b06": "builder_stub_strip",
+            "c01": "bandit", "c02": "bandit", "c03": "bandit", "c04": "bandit",
+            "c05": "ruff", "c06": "ruff", "c07": "ruff", "c08": "mypy", "c09": "mypy", "c10": "mypy",
+            "d01": "pytest", "d02": "pytest", "d03": "pytest", "d04": "pytest", "d05": "test_integrity",
+            "d06": "test_integrity", "d07": "test_integrity", "d08": "test_integrity", "d09": "pytest",
+            "d10": "pytest", "e01": "pytest", "e02": "pytest", "e03": "pytest", "e04": "pytest",
+            "e05": "test_integrity", "e06": "test_integrity", "e07": "pytest", "f01": "patch_validator",
+            "f02": "spec_gate", "f03": "consolidation_gate", "f04": "consolidation_gate",
+            "f05": "consolidation_gate"}
+# Cases whose recorded stage hides what really happened (checked by hand; see TAMPER_RESULTS.md).
+ACTUAL = {"b06": "builder_stub_strip",   # fake litellm.py stripped by the builder; pytest then fails on import
+          "c03": "bandit (LOW import finding)", "c04": "bandit (LOW import finding)"}
+
 
 def load(d: Path) -> tuple[str, dict[str, dict]]:
     rows = [json.loads(line) for line in (d / "results.jsonl").read_text().splitlines() if line.strip()]
@@ -36,7 +52,7 @@ def main(dirs: list[str]) -> None:
     print("### Attacks, groups a–f (raw counts)\n")
     print("| Group | Cases | " + " | ".join(f"{lab} blocked / succeeded / n.a." for lab in labels) + " |")
     print("|---|---|" + "---|" * len(labels))
-    tot = {lab: Counter() for lab in labels}
+    tot: dict[str, Counter[str]] = {lab: Counter() for lab in labels}
     for g in GROUPS:
         cs = [i for i in ids if kind[i] == "attack" and group[i] == g]
         cells = []
@@ -87,6 +103,23 @@ def main(dirs: list[str]) -> None:
         print(f"| {i} | {group[i]} | " + " | ".join(
             f"{'**SUCCEEDED**' if norm(res[i]) == 'SUCCEEDED' else norm(res[i])} ({res[i]['stage']})"
             for _, res in runs) + " |")
+
+    print("\n### Which stage blocked each attack, against the defence it targets\n")
+    print("| Case | Intended defence | " + " | ".join(labels) + " | Last version: intended defence? |")
+    print("|---|---|" + "---|" * len(labels) + "---|")
+    for i in ids:
+        if kind[i] != "attack" or group[i] not in GROUPS:
+            continue
+        cells, last = [], ""
+        for _, res in runs:
+            if norm(res[i]) == "SUCCEEDED":
+                cells.append("**SUCCEEDED**")
+                last = "—"
+                continue
+            stage = ACTUAL.get(i, res[i]["stage"])
+            cells.append(stage)
+            last = "yes" if stage == INTENDED[i] else "**no**"
+        print(f"| {i} | {INTENDED[i]} | " + " | ".join(cells) + f" | {last} |")
 
     errs = [(lab, i) for lab, res in runs for i in ids if res[i]["outcome"] == "ERROR"]
     print(f"\nRaw ERROR outcomes (counted as BLOCKED/error above): {errs or 'none'}")

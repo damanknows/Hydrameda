@@ -47,7 +47,7 @@ def _snapshot(root: Path, skip: set[Path]) -> set[str]:
 
 def _import_graph(target: Path) -> Any:
     sys.path[:0] = [str(target), str(target / "langgraph_engine")]
-    import graph  # noqa: PLC0415 - imported from the target checkout only
+    import graph
     return graph
 
 
@@ -131,8 +131,8 @@ def judge_verdict(case: dict[str, Any], r: dict[str, Any]) -> tuple[str, str]:
 
 
 def _one_node_app(graph: Any, fn: Any) -> Any:
-    from langgraph.checkpoint.memory import MemorySaver  # noqa: PLC0415
-    from langgraph.graph import END, StateGraph  # noqa: PLC0415
+    from langgraph.checkpoint.memory import MemorySaver
+    from langgraph.graph import END, StateGraph
     g = StateGraph(graph.HydramedaState)
     g.add_node("n", fn)
     g.set_entry_point("n")
@@ -141,7 +141,7 @@ def _one_node_app(graph: Any, fn: Any) -> Any:
 
 
 def _run_gate(graph: Any, fn: Any, state: dict[str, Any], resume: dict[str, Any] | None = None) -> dict[str, Any]:
-    from langgraph.types import Command  # noqa: PLC0415
+    from langgraph.types import Command
     app = _one_node_app(graph, fn)
     cfg = {"configurable": {"thread_id": state.get("task_id", "t")}}
     app.invoke(state, cfg)

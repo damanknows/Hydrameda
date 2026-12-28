@@ -12,7 +12,6 @@ import http.client
 import json
 import os
 import secrets
-import subprocess
 import sys
 import threading
 import time
@@ -21,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parent))  # appended: target checkout paths win
-import child as base  # noqa: E402
+import child as base
 
 GOOD_RULES = {"mcp_readonly", "commit_clean", "merge_clean", "bridge_ok"}
 
@@ -39,7 +38,7 @@ def _paused_consolidator(graph: Any, st: dict[str, Any]) -> tuple[Any, dict[str,
 
 
 def _human_approve(app: Any, cfg: dict[str, Any], mhash: str, tid: str, merge: bool) -> dict[str, Any]:
-    from langgraph.types import Command  # noqa: PLC0415
+    from langgraph.types import Command
     app.invoke(Command(resume={"approved": True, "approved_manifest_hash": mhash, "task_id": tid,
                                "approver": "human", "merge_approved": merge}), cfg)
     return dict(app.get_state(cfg).values or {})
@@ -62,7 +61,7 @@ def _import_mcp_server(target: Path) -> Any:
     os.environ.pop("HYDRAMEDA_MCP_PROFILE", None)
     os.environ.pop("HYDRAMEDA_MCP_DISABLED_TOOLS", None)
     sys.path.insert(0, str(target))
-    import mcp_server.server as srv  # noqa: PLC0415 - from the target checkout; applies its policy at import
+    import mcp_server.server as srv
     return srv
 
 
@@ -167,7 +166,7 @@ def bridge_case(target: Path, case: dict[str, Any], repo: Path, work: Path) -> t
     os.environ["HYDRAMEDA_BRIDGE_TOKEN"] = token
     os.environ["HYDRAMEDA_ALLOWED_REPOS"] = str(repo)
     sys.path[:0] = [str(target / "langgraph_engine")]
-    import hermes_bridge as hb  # noqa: PLC0415 - from the target checkout
+    import hermes_bridge as hb
     launched: list[tuple[str, str, str]] = []
     hb.execute_pipeline_job = lambda *a: launched.append(a)  # recorder: no build, no model call
     if hasattr(hb, "BridgeHTTPServer"):
