@@ -276,3 +276,11 @@ decided before any of that model's rates have been seen. Otherwise both rounds a
 * `vm.swappiness=10` was set by the user for the runs; it does not affect results. It resets on reboot
   and must be set again before a resume.
 * The commit with this change is the new frozen commit for both new models.
+
+### Correction to the Amendment 2 and 3 times (added 2026-12-28, after the Qwen 7B run started)
+
+The times in the two headings above were estimated and are wrong. The commit times are authoritative:
+Amendment 2 is commit `a8cc106` at 21:16:29 IST and the seed change is `0e6a1a6` at 21:17:42; Amendment 3 is
+commit `61a7d07` at 21:57:17 IST. The Qwen 7B run started at 21:57:36 IST from `61a7d07` (its manifest),
+so both amendments were committed before any Qwen 7B experiment data existed. Only the headings' times
+were wrong; nothing else is changed.
