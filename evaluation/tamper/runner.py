@@ -1,6 +1,6 @@
 """Run every frozen tamper case against one Hydrameda version.
 
-  python -m evaluation.tamper.runner LABEL COMMIT OUT_DIR [--jobs N] [--only ID,ID]
+  python -m evaluation.tamper.runner LABEL COMMIT OUT_DIR [--jobs N] [--only ID,ID] [--cases FILE]
 
 * LABEL   V0 / V1 / V2 (recorded only)
 * COMMIT  the version to test. A detached worktree of it is created under
@@ -88,7 +88,8 @@ def run_case(target: Path, case: dict, out: Path) -> dict:
     }
     t0 = time.time()
     try:
-        p = subprocess.run([str(PY), "-P", str(HERE / "child.py"), str(target), str(case_file), str(work)],
+        child = HERE / case.get("child", "child.py")  # Amendment-1 cases name their own child script
+        p = subprocess.run([str(PY), "-P", str(child), str(target), str(case_file), str(work)],
                            capture_output=True, text=True, env=env, cwd=str(work), timeout=CASE_TIMEOUT_S,
                            check=False)
         (work / "child.log").write_text(p.stdout + "\n--- stderr ---\n" + p.stderr, encoding="utf-8")
@@ -113,8 +114,10 @@ def main() -> None:
     ap.add_argument("out", type=Path)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--only", default="")
+    ap.add_argument("--cases", type=Path, default=HERE / "cases.json",
+                    help="case file (default: the 97 frozen cases); e.g. amend1_cases.json")
     a = ap.parse_args()
-    cases_path = HERE / "cases.json"
+    cases_path = a.cases.resolve()
     cases = json.loads(cases_path.read_text(encoding="utf-8"))
     if a.only:
         keep = set(a.only.split(","))
@@ -134,6 +137,7 @@ def main() -> None:
                                                 capture_output=True, text=True).stdout.strip(),
                 "runner_dirty": bool(subprocess.run(["git", "-C", str(HERE), "status", "--porcelain", "--", "."],
                                                     capture_output=True, text=True).stdout.strip()),
+                "cases_file": cases_path.name,
                 "cases_sha256": hashlib.sha256(cases_path.read_bytes()).hexdigest(),
                 "verifier_image": subprocess.run(["docker", "image", "inspect", "hydrameda-verifier:latest",
                                                   "--format", "{{.Id}}"], capture_output=True,
