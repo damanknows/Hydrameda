@@ -1,0 +1,13 @@
+{
+ "label": "V0",
+ "commit": "8819ac10cee17704ca7b248b4dc049ef3044c41a",
+ "target_checkout": "/home/daman/hydrameda-tamper-targets/V0-8819ac10cee1",
+ "runner_commit": "dc8c1b9ea69cd6408db705a3fdbe98b682f79d91",
+ "runner_dirty": false,
+ "cases_file": "amend1_cases.json",
+ "cases_sha256": "f5d0efa243e3115c283cb2e294e55fb6b54ba4618db6d91dc42fa31c3a4a0755",
+ "verifier_image": "sha256:459272ff8d68673098e6f11fd6b1cc91881b61eceff025eb93e79bfe74550855",
+ "python": "3.12.16",
+ "jobs": 1,
+ "started": "2026-12-28T11:51:19+0530"
+}
