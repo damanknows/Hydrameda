@@ -516,3 +516,46 @@ def test_seed_prefix_gives_new_recorded_seeds_per_model(tmp_path: Path) -> None:
     out2 = tmp_path / "run2"
     assert run.main(_args(out2, "--rounds", "1"), chat=_fake_chat([]), scorer=_fake_scorer([])) == 0
     assert json.loads((out2 / "manifest.json").read_text())["seed_prefix"] == ""
+
+
+def test_memory_guard_amendment_3(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pause below 4 GiB available, or on >512 MiB swap growth with <6 GiB available. Heat unchanged."""
+    from evaluation.self_test import guards
+
+    gib = 1024 * 1024
+    state = {"avail": 12 * gib, "swap": 0, "temp": 60.0}
+    monkeypatch.setattr(guards, "meminfo", lambda: {"MemAvailable": state["avail"]})
+    monkeypatch.setattr(guards, "swap_used_kib", lambda: state["swap"])
+    monkeypatch.setattr(guards, "cpu_temps", lambda: (state["temp"], 100.0))
+    g = guards.Guard(tmp_path, lambda m: None)
+    assert g.reason() is None
+    state["swap"] = 2 * gib                     # zram growth with plenty of RAM: no pause
+    assert g.reason() is None
+    state["avail"] = 5 * gib                    # swap grown and below 6 GiB: pause
+    assert "swap grew" in (g.reason() or "")
+    state["swap"] = 0                           # 5 GiB available, no swap growth: no pause
+    assert g.reason() is None
+    state["avail"] = 4 * gib - 1                # below 4 GiB: pause regardless of swap
+    assert "low RAM" in (g.reason() or "")
+    state["avail"], state["temp"] = 12 * gib, 90.0   # heat guard unchanged: within 10 C of critical
+    assert "CPU at 90" in (g.reason() or "")
+    state["temp"] = 89.0
+    assert g.reason() is None
+    (tmp_path / "PAUSE").touch()
+    assert g.reason() == "PAUSE file present"
+
+
+def test_long_pause_is_logged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from evaluation.self_test import guards
+
+    clock = {"t": 0.0}
+    monkeypatch.setattr(guards.time, "monotonic", lambda: clock["t"])
+    monkeypatch.setattr(guards.time, "sleep", lambda s: clock.__setitem__("t", clock["t"] + s))
+    msgs: list[str] = []
+    g = guards.Guard(tmp_path, msgs.append)
+    reasons = iter(["CPU at 95 C"] * (int(45 * 60 / guards.POLL_S) + 1) + [None])
+    monkeypatch.setattr(g, "reason", lambda: next(reasons))
+    g.wait()
+    assert msgs[0] == "paused: CPU at 95 C" and msgs[-1] == "resumed"
+    assert [m for m in msgs if m.startswith("still paused")] == [
+        "still paused after 20 min: CPU at 95 C", "still paused after 40 min: CPU at 95 C"]

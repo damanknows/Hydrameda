@@ -8,9 +8,14 @@ import time
 from pathlib import Path
 from typing import Any
 
-MIN_AVAILABLE_KIB = int(1.5 * 1024 * 1024)
+# Amendment 3 (2026-12-28): zram swap grows even with plenty of free RAM, so swap growth alone no longer
+# pauses. Pause below 4 GiB available, or when swap grew over 512 MiB and less than 6 GiB is available.
+MIN_AVAILABLE_KIB = 4 * 1024 * 1024
 MAX_SWAP_GROWTH_KIB = 512 * 1024
+SWAP_PAUSE_BELOW_AVAILABLE_KIB = 6 * 1024 * 1024
 TEMP_MARGIN_C = 10.0
+POLL_S = 15.0
+LONG_PAUSE_S = 20 * 60.0
 
 
 def meminfo() -> dict[str, int]:
@@ -86,8 +91,9 @@ class Guard:
         m = meminfo()
         if m["MemAvailable"] < MIN_AVAILABLE_KIB:
             return f"low RAM ({m['MemAvailable'] // 1024} MiB available)"
-        if swap_used_kib() - self.swap0 > MAX_SWAP_GROWTH_KIB:
-            return f"swap grew by {(swap_used_kib() - self.swap0) // 1024} MiB"
+        grown = swap_used_kib() - self.swap0
+        if grown > MAX_SWAP_GROWTH_KIB and m["MemAvailable"] < SWAP_PAUSE_BELOW_AVAILABLE_KIB:
+            return f"swap grew by {grown // 1024} MiB with {m['MemAvailable'] // 1024} MiB available"
         t, c = cpu_temps()
         if t is not None and t >= (c or 100.0) - TEMP_MARGIN_C:
             return f"CPU at {t:.0f} C (critical {c or 100:.0f} C)"
@@ -98,6 +104,11 @@ class Guard:
         if why is None:
             return
         self.log(f"paused: {why}")
+        t0 = next_note = time.monotonic()
+        next_note += LONG_PAUSE_S
         while (why := self.reason()) is not None:
-            time.sleep(15)
+            time.sleep(POLL_S)
+            if time.monotonic() >= next_note and why is not None:  # a long pause is logged every 20 min
+                self.log(f"still paused after {(time.monotonic() - t0) / 60:.0f} min: {why}")
+                next_note += LONG_PAUSE_S
         self.log("resumed")

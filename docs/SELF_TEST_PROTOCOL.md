@@ -259,3 +259,20 @@ decided before any of that model's rates have been seen. Otherwise both rounds a
   unquantized models.
 * The frozen parser and prompts were developed on the 3B model's toy replies; another model's output
   style may suit them less well. Parser drop counts are reported per model.
+
+## Amendment 3 (2026-12-28 22:05 IST, before any Qwen 7B or DeepSeek experiment data exists)
+
+* **Change, memory guard only (section 9):** the runner now pauses when available RAM is below **4 GiB**,
+  or when swap has grown by more than **512 MiB and** available RAM is below **6 GiB**. Before, it paused
+  below 1.5 GiB available or on any swap growth over 512 MiB. The temperature guard (within 10 °C of
+  critical) and the PAUSE file are unchanged. A pause that lasts more than 20 minutes is now logged again
+  every 20 minutes with its current reason. Approved by the user.
+* **Reason:** on this laptop swap is zram (compressed RAM). With Qwen 7B at 4 parallel requests, the toy
+  round grew swap by 118 MiB in about 5 minutes at `vm.swappiness=100`, and by 399 MiB in 7.5 minutes at
+  `vm.swappiness=10`, while at least 11 GiB of RAM stayed available. The old rule would have paused the
+  run with no memory pressure, probably for good, because zram use rarely shrinks.
+* **Not changed:** prompts, seeds, parser, scoring, settings, problems, analysis. Only the toy problems
+  had been run on the new models when this was decided (speed, parser and timeout checks).
+* `vm.swappiness=10` was set by the user for the runs; it does not affect results. It resets on reboot
+  and must be set again before a resume.
+* The commit with this change is the new frozen commit for both new models.
