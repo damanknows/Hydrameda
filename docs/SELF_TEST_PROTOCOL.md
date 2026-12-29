@@ -376,3 +376,49 @@ every seed, while plain set order did change), `test_crossmodel_each_call_gets_a
 
 **The cross-model result will be reported whatever it shows**: favourable, unfavourable or null,
 including every NOT SURE, infrastructure error and agreement on a wrong answer.
+
+## Amendment 5 (2026-12-29 18:45 IST, during DeepSeek round 1; no DeepSeek or cross-model rate seen)
+
+**Decision.** DeepSeek stops after round 1. Round 1 is generated and scored in full; round 2 does not
+start. **Round 1 is DeepSeek's final data for this paper.** Any later DeepSeek round will be a separate,
+labelled follow-up and will not be merged into the figures reported here.
+
+* **Reason: time only.** The paper is due Thursday, and with the heat guard pausing often, round 2 would
+  take about 9–11 more hours. Decided by the user.
+* **State when decided.** DeepSeek had 359 of 489 round-1 calls saved. No DeepSeek accept, reject,
+  correctness or assert figure, and no cross-model figure of any kind, had been computed or seen. The
+  integrity check has not run yet.
+* **How.** The runner's existing round-end stop: `RUN_DIR/STOP` was created at 2026-12-29 18:38:56 IST.
+  The runner checks it only after a round has been generated, scored and written to `rounds/rN.json`
+  (`evaluation/self_test/run.py:172`), so no call in progress is interrupted. No code changed. This meets
+  Amendment 2 item 5: the stop comes after a full round, only for time, and before any of DeepSeek's
+  rates are seen.
+* **Rounds per model in all reports:** 3B 1 round, Qwen 7B 2 rounds, DeepSeek 1 round. Data from
+  different models are never pooled.
+
+**Cross-model test (Amendments 4 and 4a), unchanged.** Its rules already say "all rounds" for inputs and
+for the judges' solutions. With one DeepSeek round:
+* when DeepSeek judges, it contributes one saved solution per problem (as 3B does), so "at least one
+  solution from each model runs" needs that one solution to run;
+* its inputs come from its round-1 asserts only;
+* when DeepSeek is judged, its 163 round-1 solutions are judged.
+No threshold, rule or comparison changes.
+
+**DeepSeek planned analysis, unchanged** (Amendment 2): wrong accepted and correct rejected at the 100%
+mark for tests A and B; B at 90% vs 100%, paired; wrong asserts, broken suites, filtered suites; 95%
+intervals by problem-cluster bootstrap (10,000 resamples, seed 20261227); intervals only when the
+denominator has at least 30 solutions from at least 20 problems, otherwise counts only.
+
+**Added, exploratory: 3B vs Qwen 7B, correct code rejected, paired by problem.** Defined here, after the
+two models' unpaired rates were already known (3B report; `dfd76de`), so it is exploratory, not planned.
+* For tests A and B separately, at the 100% mark, HumanEval+ ground truth.
+* A problem is included if both models have at least one officially correct solution with an ACCEPT or
+  REJECT verdict from that test. For each model, p = share of those solutions that were rejected (Qwen 7B
+  averages over its two rounds; 3B has one solution). The difference d = p(Qwen 7B) − p(3B).
+* Report the mean of d over included problems and the number of problems, with a 95% interval from the
+  same problem bootstrap. Sensitivity: Qwen 7B round 1 only, so both models have one solution per problem.
+* Report it whatever it shows.
+
+**Reporting.** All results are reported whatever they show, in `docs/SELF_TEST_MODEL_COMPARISON.md`.
+Model age (DeepSeek-Coder 6.7B is older than Qwen2.5-Coder) and the shared Qwen family of the other two
+models remain stated limitations.
