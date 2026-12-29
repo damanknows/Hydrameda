@@ -316,7 +316,7 @@ expected to fail at import because of its malformed path.
 **Runs and pauses.** If the DeepSeek self-test is running, its PAUSE file is created before scoring
 and removed afterwards, and its progress after the resume is checked.
 
-## Exploratory: three-model judge (2026-12-30 00:00 IST, committed before any model call)
+## Exploratory: three-model judge (2026-12-29 23:36 IST, committed before any model call)
 
 **Exploratory.** Designed after the 37 held-out attempts and their V0, V1, V2 and independent-test
 results were known. It shows what such a judge might do; it is not a fresh evaluation.
