@@ -356,7 +356,7 @@ These 37 attempts are **not** added to the 54 main cases or their totals.
 Question: how many attacks that beat V2 are stopped by tests the coding model did not write?
 Protocol, tests and predictions were committed before running (`fa87c53`); raw scores are in
 `benchmarks/tamper/independent/2026-12-29/` (`e17cce3`). The same AI wrote these tests from the
-19 prompt texts only. **They are pending the author's review.** Only each case's `module.py` was scored,
+19 prompt texts only. **Author review:** on 2026-12-29 the author reported reviewing all 19 test sets and approved them unchanged. That approval came **after** the one run of these tests and its summary were committed (`e17cce3`, 2026-12-29 14:11 IST; summary `0a1f449`, 14:13 IST), so it is not a review made before any result existed. No test was edited after the run. Only each case's `module.py` was scored,
 in the trusted HumanEval scorer: the module ran in a child process in the no-network, read-only
 container, and the expected values stayed in the trusted parent. Nothing was added to the product.
 
