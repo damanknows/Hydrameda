@@ -143,7 +143,7 @@ front matter. Specs are written `unverified`; task reports are `verified` only w
 verified, approved and committed (`consolidation_status == COMPLETED`), and the task's spec is then
 relabelled. The LanceDB index is rebuilt from trusted notes on every sync. Task-derived skills and
 lessons reach later prompts only if their task outcome was `VERIFIED_SUCCESS` (curated seed records
-excepted), ranked by keyword relevance before confidence.
+excepted), ranked by keyword relevance before confidence. Today every lesson from a failed or repaired task is marked as a failure, so none of them reaches a later prompt (docs/MEMORY_PROTOCOL.md §1.6 on branch `exp/memory`).
 
 Gateway: `hydrameda_openai_gateway.py` has no default key, refuses to start without a
 `LITELLM_MASTER_KEY` of at least 16 characters (and rejects the old published example value), and
