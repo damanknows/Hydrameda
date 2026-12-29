@@ -58,7 +58,7 @@ flowchart TD
 - **Exception Handling**: Explicitly catches empty prompts or parse failures, logs structured error, sets `state["error"]` and `state["status"] = "ERROR"`.
 
 ### Node 2: `rag_retriever`
-- **Role**: Queries LanceDB + FastEmbed over the Obsidian Vault for system invariants and past lessons.
+- **Role**: Queries LanceDB + FastEmbed over the Obsidian Vault for system invariants and earlier task reports and specs marked verified. Lessons from the experience store are also queried, but lessons taken from tasks are filtered out today; only the built-in lessons and generic skills come back.
 - **Inputs**: `user_prompt`, `task_analysis`
 - **Outputs**: `vault_context`
 - **Exception Handling**: Catches vector database or filesystem errors, falls back to empty context without crashing.
