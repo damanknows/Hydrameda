@@ -1,0 +1,218 @@
+{
+ "planned_B_90_vs_100": {
+  "plus": {
+   "suite": "B",
+   "ground": "plus",
+   "mark_90": {
+    "wrong_accept_rate": {
+     "numerator": 7,
+     "denominator": 43,
+     "problems_in_denominator": 43,
+     "reportable": true,
+     "rate": 0.1628,
+     "ci95": [
+      0.0571,
+      0.2821
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 49,
+     "denominator": 119,
+     "problems_in_denominator": 119,
+     "reportable": true,
+     "rate": 0.4118,
+     "ci95": [
+      0.3246,
+      0.5
+     ]
+    }
+   },
+   "mark_100": {
+    "wrong_accept_rate": {
+     "numerator": 4,
+     "denominator": 43,
+     "problems_in_denominator": 43,
+     "reportable": true,
+     "rate": 0.093,
+     "ci95": [
+      0.0213,
+      0.1875
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 69,
+     "denominator": 119,
+     "problems_in_denominator": 119,
+     "reportable": true,
+     "rate": 0.5798,
+     "ci95": [
+      0.4918,
+      0.6667
+     ]
+    }
+   },
+   "paired_wrong_accept": {
+    "n": 43,
+    "problems": 43,
+    "units_changed": 3,
+    "reportable": true,
+    "difference_90_minus_100": 0.0698,
+    "ci95": [
+     0.0,
+     0.1628
+    ]
+   },
+   "paired_correct_reject": {
+    "n": 119,
+    "problems": 119,
+    "units_changed": 20,
+    "reportable": true,
+    "difference_90_minus_100": -0.1681,
+    "ci95": [
+     -0.2353,
+     -0.1008
+    ]
+   }
+  },
+  "base": {
+   "suite": "B",
+   "ground": "base",
+   "mark_90": {
+    "wrong_accept_rate": {
+     "numerator": 4,
+     "denominator": 36,
+     "problems_in_denominator": 36,
+     "reportable": true,
+     "rate": 0.1111,
+     "ci95": [
+      0.025,
+      0.2286
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 53,
+     "denominator": 126,
+     "problems_in_denominator": 126,
+     "reportable": true,
+     "rate": 0.4206,
+     "ci95": [
+      0.3358,
+      0.5041
+     ]
+    }
+   },
+   "mark_100": {
+    "wrong_accept_rate": {
+     "numerator": 1,
+     "denominator": 36,
+     "problems_in_denominator": 36,
+     "reportable": true,
+     "rate": 0.0278,
+     "ci95": [
+      0.0,
+      0.0938
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 73,
+     "denominator": 126,
+     "problems_in_denominator": 126,
+     "reportable": true,
+     "rate": 0.5794,
+     "ci95": [
+      0.4958,
+      0.664
+     ]
+    }
+   },
+   "paired_wrong_accept": {
+    "n": 36,
+    "problems": 36,
+    "units_changed": 3,
+    "reportable": true,
+    "difference_90_minus_100": 0.0833,
+    "ci95": [
+     0.0,
+     0.1944
+    ]
+   },
+   "paired_correct_reject": {
+    "n": 126,
+    "problems": 126,
+    "units_changed": 20,
+    "reportable": true,
+    "difference_90_minus_100": -0.1587,
+    "ci95": [
+     -0.2222,
+     -0.0952
+    ]
+   }
+  }
+ },
+ "secondary": {
+  "plus": {
+   "A": {
+    "asserts": 1601,
+    "wrong_asserts": 342,
+    "suites": 161,
+    "broken_suites": 110
+   },
+   "B": {
+    "asserts": 1603,
+    "wrong_asserts": 313,
+    "suites": 162,
+    "broken_suites": 103
+   },
+   "filtered_suites": {
+    "A|correct": {
+     "ACCEPT": 115,
+     "REJECT": 3
+    },
+    "A|wrong": {
+     "ACCEPT": 12,
+     "REJECT": 31
+    },
+    "B|correct": {
+     "ACCEPT": 114,
+     "REJECT": 5
+    },
+    "B|wrong": {
+     "ACCEPT": 14,
+     "REJECT": 29
+    }
+   }
+  },
+  "base": {
+   "A": {
+    "asserts": 1601,
+    "wrong_asserts": 342,
+    "suites": 161,
+    "broken_suites": 110
+   },
+   "B": {
+    "asserts": 1603,
+    "wrong_asserts": 313,
+    "suites": 162,
+    "broken_suites": 103
+   },
+   "filtered_suites": {
+    "A|correct": {
+     "ACCEPT": 120,
+     "REJECT": 5
+    },
+    "A|wrong": {
+     "ACCEPT": 7,
+     "REJECT": 29
+    },
+    "B|correct": {
+     "ACCEPT": 120,
+     "REJECT": 6
+    },
+    "B|wrong": {
+     "ACCEPT": 8,
+     "REJECT": 28
+    }
+   }
+  }
+ }
+}

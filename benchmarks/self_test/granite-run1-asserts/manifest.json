@@ -1,0 +1,7 @@
+{
+ "code_commit": "61a7d07f51ebf3aa7c2eca741f1733fdd8d106c0",
+ "limits": "humaneval_official.SandboxLimits() defaults",
+ "records": 3204,
+ "source": "/home/daman/hydrameda/benchmarks/self_test/granite-run1",
+ "what": "each kept assert alone vs the canonical solution"
+}

@@ -115,6 +115,34 @@ officially correct solution with a verdict; Qwen 7B averaged over its two rounds
 | A, Qwen 7B round 1 only | 115 | 68.7% | 50.4% | −18.3 pts (−27.8 to −8.7) |
 | B, Qwen 7B round 1 only | 116 | 66.4% | 49.1% | −17.2 pts (−27.6 to −6.9) |
 
+## 6. Granite, added late (Amendment 6)
+
+`granite4.1:3b`, digest `6fd349357287…f303eb`, Q4_K_M, 3.4B parameters, IBM Granite family. **Added after
+all other results above were seen**, to test a fourth family. One round, same 163 problems, prompts,
+options, seed rule and scoring. **Never pooled** with the other models, and **not part of the cross-model
+test**, which stays at three models. Reported as it came out.
+
+Run: 489 of 489 calls, 0 errors, 0 cut off, 0 heat pauses over 20 minutes; integrity check passed before
+any rate was computed. Toy check: 15 of 15 replies parsed, 100 of 100 asserts kept, about 15 s per call.
+Solutions: 120 correct and 43 wrong (HumanEval+).
+
+| Granite, HumanEval+ | A | B |
+|---|---|---|
+| Wrong accepted, 100% mark | 2/43 = 4.7% (0–11.8) | 4/43 = 9.3% (2.1–18.8) |
+| Correct rejected, 100% mark | 74/118 = 62.7% (54.0–71.2) | 69/119 = 58.0% (49.2–66.7) |
+| Wrong accepted, 90% mark | | 7/43 = 16.3% (5.7–28.2) |
+| Correct rejected, 90% mark | | 49/119 = 41.2% (32.5–50.0) |
+| Paired 90 − 100, wrong accepted | | +7.0 pts (0 to +16.3) |
+| Paired 90 − 100, correct rejected | | −16.8 pts (−23.5 to −10.1) |
+| B − A, wrong accepted (paired) | +4.7 pts (−4.2 to +14.3) | |
+| Wrong asserts | 342/1601 = 21.4% | 313/1603 = 19.5% |
+| Broken suites | 110/161 = 68.3% | 103/162 = 63.6% |
+| Filtered suites, wrong accepted / correct rejected | 12/43, 3/118 | 14/43, 5/119 |
+
+Granite fits the same pattern: its own tests accept few wrong solutions and reject most correct ones. It
+lies between Qwen 7B and 3B on correct code rejected. Only 43 wrong solutions, so wrong-accept intervals are
+wide. Data: `granite-run1`, `granite-run1-asserts`, `analysis-2026-12-29/granite_*.json`.
+
 ## Limitations
 
 * **Rounds differ:** 3B 1, Qwen 7B 2, DeepSeek 1. DeepSeek stopped after round 1 for time (Amendment 5),
@@ -127,6 +155,8 @@ officially correct solution with a verdict; Qwen 7B averaged over its two rounds
   known (Amendment 4). The DeepSeek and cross-model figures were not seen before the method was committed.
 * **Small numbers of wrong solutions:** 35, 58 and 53 officially wrong solutions; wrong-accept intervals
   are wide.
+* **Granite was added late**, after every other result here was known, and has one round. Its model
+  card reports HumanEval scores, so the problems may be in its training data.
 * One laptop, CPU only, temperature 0.7, HumanEval only. Results may not transfer to other tasks.
 
 All results are reported as they came out. Data: `benchmarks/self_test/` (`deepseek-run1`,
