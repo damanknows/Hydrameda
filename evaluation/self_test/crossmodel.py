@@ -192,6 +192,14 @@ def run_on_inputs(code: str, problem: dict[str, Any], inputs: list[tuple[tuple[A
     return tokens, notes
 
 
+def inputs_json(union: dict[str, dict[str, Any]], by_model: dict[str, dict[str, Any]], tasks: list[str]) -> str:
+    """inputs.json: per problem and input key, [repr(args), repr(kwargs), models that supplied it]. Literal
+    values may be dicts with mixed key types, which json cannot sort, so arguments are stored as repr
+    strings (exact for literals; ast.literal_eval rebuilds them)."""
+    return json.dumps({t: {k: [repr(tuple(v[0])), repr(v[1]), sorted(m for m, i in by_model.items() if k in i.get(t, {}))]
+                           for k, v in union[t].items()} for t in tasks}, sort_keys=True) + "\n"
+
+
 def run(out: Path, models: dict[str, Path], workers: int = 2, scorer: Scorer = sandbox_scorer) -> None:
     data = {m: load_model(p) for m, p in models.items()}
     plus = load_problems(report.PLUS_DATASET, HUMANEVAL_PLUS_SHA256)
@@ -223,9 +231,7 @@ def run(out: Path, models: dict[str, Path], workers: int = 2, scorer: Scorer = s
         d["problems"] = report._problems(d["manifest"])
     with ThreadPoolExecutor(max_workers=workers) as ex:
         recs = list(ex.map(work, jobs))
-    (out / "inputs.json").write_text(json.dumps(
-        {t: {k: [list(v[0]), v[1], sorted(m for m, d in data.items() if k in d["inputs"].get(t, {}))]
-             for k, v in union[t].items()} for t in tasks}, sort_keys=True, default=repr) + "\n")
+    (out / "inputs.json").write_text(inputs_json(union, {m: d["inputs"] for m, d in data.items()}, tasks))
     with (out / "outputs.jsonl").open("w") as fh:
         for r in recs:
             fh.write(json.dumps(r, sort_keys=True) + "\n")

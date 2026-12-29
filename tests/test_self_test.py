@@ -731,3 +731,17 @@ def test_paired_models_reject_share_and_difference() -> None:
     r = pm.paired_difference(px, py, n_boot=200)
     assert r["problems"] == 2 and r["difference_y_minus_x"] == -0.25
     assert r["ci95"][0] <= -0.25 <= r["ci95"][1]
+
+
+def test_crossmodel_inputs_json_handles_mixed_key_dicts() -> None:
+    """inputs.json must not fail when an input is a dict with int and str keys."""
+    import ast
+    import json as _json
+
+    from evaluation.self_test import crossmodel as cm
+    union = {"H/0": {"k1": (({1: "a", "b": 2},), {}), "k2": ((3,), {"x": {2: 1, "y": 0}})}}
+    by_model = {"m1": {"H/0": {"k1": None}}, "m2": {"H/0": {"k1": None, "k2": None}}}
+    d = _json.loads(cm.inputs_json(union, by_model, ["H/0"]))
+    assert ast.literal_eval(d["H/0"]["k1"][0]) == ({1: "a", "b": 2},)
+    assert ast.literal_eval(d["H/0"]["k2"][1]) == {"x": {2: 1, "y": 0}}
+    assert d["H/0"]["k1"][2] == ["m1", "m2"] and d["H/0"]["k2"][2] == ["m2"]
