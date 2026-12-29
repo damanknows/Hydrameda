@@ -559,3 +559,23 @@ def test_long_pause_is_logged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     assert msgs[0] == "paused: CPU at 95 C" and msgs[-1] == "resumed"
     assert [m for m in msgs if m.startswith("still paused")] == [
         "still paused after 20 min: CPU at 95 C", "still paused after 40 min: CPU at 95 C"]
+
+
+def test_planned_marks_b_counts_and_paired_difference() -> None:
+    from evaluation.self_test import planned
+
+    units, sol = [], {}
+    for i in range(40):
+        tid = f"P/{i}"
+        wrong = i < 30
+        units.append({"round": 1, "task_id": tid, "plus": "FAIL" if wrong else "PASS", "model_failure": None})
+        # 10 asserts each; wrong solutions 0-9 fail exactly one (accepted at 90%, rejected at 100%)
+        fails = 1 if i < 10 else (5 if wrong else 0)
+        sol[(1, tid, "B")] = {j: j >= fails for j in range(10)}
+    res = planned.marks_b(units, sol, "plus")
+    assert res["mark_90"]["wrong_accept_rate"]["numerator"] == 10
+    assert res["mark_100"]["wrong_accept_rate"]["numerator"] == 0
+    assert res["paired_wrong_accept"]["n"] == 30
+    assert res["paired_wrong_accept"]["difference_90_minus_100"] == round(10 / 30, 4)
+    assert res["paired_wrong_accept"]["units_changed"] == 10
+    assert res["mark_100"]["correct_reject_rate"]["denominator"] == 10
