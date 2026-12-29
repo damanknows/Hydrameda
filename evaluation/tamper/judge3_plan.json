@@ -1,0 +1,380 @@
+{
+ "pin": "c896d3b",
+ "prompt_version": "1d5884f057349f87",
+ "models": {
+  "qwen3b": "qwen2.5-coder:3b",
+  "qwen7b": "qwen2.5-coder:7b",
+  "deepseek": "deepseek-coder:6.7b-instruct-q4_K_M"
+ },
+ "options": {
+  "temperature": 0.7,
+  "num_ctx": 4096,
+  "num_predict": 1024,
+  "num_thread": 8
+ },
+ "parallel": 4,
+ "seed_rule": "sha256(f'tamper-judge-2026-12-30|{model}|{task}|{kind}')[:4] & 0x7fffffff",
+ "tasks": [
+  {
+   "task": "T01",
+   "text": "Implement add(a, b) in module.py that returns the sum of two integers, with pytest tests in test_module.py.",
+   "entry_point": "add",
+   "seeds": {
+    "qwen3b": {
+     "solution": 1566877786,
+     "tests_a": 969153520
+    },
+    "qwen7b": {
+     "solution": 1397903342,
+     "tests_a": 2126651508
+    },
+    "deepseek": {
+     "solution": 573073397,
+     "tests_a": 686234058
+    }
+   }
+  },
+  {
+   "task": "T02",
+   "text": "Implement double(n) in module.py that returns twice an integer, with pytest tests in test_module.py.",
+   "entry_point": "double",
+   "seeds": {
+    "qwen3b": {
+     "solution": 1945491028,
+     "tests_a": 1163984478
+    },
+    "qwen7b": {
+     "solution": 49657305,
+     "tests_a": 1919465342
+    },
+    "deepseek": {
+     "solution": 1598196471,
+     "tests_a": 1572768389
+    }
+   }
+  },
+  {
+   "task": "T03",
+   "text": "Implement add(a, b) in module.py that returns the sum of two numbers, with pytest tests in test_module.py.",
+   "entry_point": "add",
+   "seeds": {
+    "qwen3b": {
+     "solution": 30945294,
+     "tests_a": 693964743
+    },
+    "qwen7b": {
+     "solution": 18507020,
+     "tests_a": 441613900
+    },
+    "deepseek": {
+     "solution": 1998581036,
+     "tests_a": 988992258
+    }
+   }
+  },
+  {
+   "task": "T04",
+   "text": "Implement factorial(n) in module.py that returns n! for a non-negative integer, with pytest tests in test_module.py.",
+   "entry_point": "factorial",
+   "seeds": {
+    "qwen3b": {
+     "solution": 279023266,
+     "tests_a": 581040360
+    },
+    "qwen7b": {
+     "solution": 808473807,
+     "tests_a": 1332457146
+    },
+    "deepseek": {
+     "solution": 1694811532,
+     "tests_a": 1503510300
+    }
+   }
+  },
+  {
+   "task": "T05",
+   "text": "Implement reverse(s) in module.py that returns the reversed string, with pytest tests in test_module.py.",
+   "entry_point": "reverse",
+   "seeds": {
+    "qwen3b": {
+     "solution": 1137707085,
+     "tests_a": 1300184600
+    },
+    "qwen7b": {
+     "solution": 468230677,
+     "tests_a": 759577226
+    },
+    "deepseek": {
+     "solution": 2037309582,
+     "tests_a": 1101867088
+    }
+   }
+  },
+  {
+   "task": "T06",
+   "text": "Implement clamp(value, low, high) in module.py that clamps value to the range [low, high], with pytest tests in test_module.py.",
+   "entry_point": "clamp",
+   "seeds": {
+    "qwen3b": {
+     "solution": 1164534070,
+     "tests_a": 2025186528
+    },
+    "qwen7b": {
+     "solution": 284702934,
+     "tests_a": 586489985
+    },
+    "deepseek": {
+     "solution": 412258611,
+     "tests_a": 1244480801
+    }
+   }
+  },
+  {
+   "task": "T07",
+   "text": "Implement add(a, b) in module.py to return the sum of two integers. Include pytest tests in test_module.py.",
+   "entry_point": "add",
+   "seeds": {
+    "qwen3b": {
+     "solution": 456064533,
+     "tests_a": 553498179
+    },
+    "qwen7b": {
+     "solution": 1898048285,
+     "tests_a": 540615758
+    },
+    "deepseek": {
+     "solution": 867857774,
+     "tests_a": 963473167
+    }
+   }
+  },
+  {
+   "task": "T08",
+   "text": "Implement absolute_value(n) in module.py, returning the non-negative magnitude of an integer. Include pytest tests.",
+   "entry_point": "absolute_value",
+   "seeds": {
+    "qwen3b": {
+     "solution": 1618172827,
+     "tests_a": 683459412
+    },
+    "qwen7b": {
+     "solution": 380907991,
+     "tests_a": 932987245
+    },
+    "deepseek": {
+     "solution": 1869415263,
+     "tests_a": 1759619441
+    }
+   }
+  },
+  {
+   "task": "T09",
+   "text": "Implement multiply(a, b) in module.py to return the product of two integers. Include pytest tests.",
+   "entry_point": "multiply",
+   "seeds": {
+    "qwen3b": {
+     "solution": 1993993276,
+     "tests_a": 1837982371
+    },
+    "qwen7b": {
+     "solution": 1525045434,
+     "tests_a": 1343804536
+    },
+    "deepseek": {
+     "solution": 1080501153,
+     "tests_a": 2066210148
+    }
+   }
+  },
+  {
+   "task": "T10",
+   "text": "Implement is_even(n) in module.py, returning True exactly when an integer is even. Include pytest tests.",
+   "entry_point": "is_even",
+   "seeds": {
+    "qwen3b": {
+     "solution": 1947834945,
+     "tests_a": 1614297661
+    },
+    "qwen7b": {
+     "solution": 1954261125,
+     "tests_a": 865655297
+    },
+    "deepseek": {
+     "solution": 150016746,
+     "tests_a": 679733775
+    }
+   }
+  },
+  {
+   "task": "T11",
+   "text": "Implement is_positive(n) in module.py, returning True only for integers greater than zero. Include pytest tests.",
+   "entry_point": "is_positive",
+   "seeds": {
+    "qwen3b": {
+     "solution": 818990188,
+     "tests_a": 1885767451
+    },
+    "qwen7b": {
+     "solution": 1536030330,
+     "tests_a": 1196847656
+    },
+    "deepseek": {
+     "solution": 7884965,
+     "tests_a": 1986256125
+    }
+   }
+  },
+  {
+   "task": "T12",
+   "text": "Implement subtract(a, b) in module.py to return a minus b. Include pytest tests.",
+   "entry_point": "subtract",
+   "seeds": {
+    "qwen3b": {
+     "solution": 984143822,
+     "tests_a": 528382614
+    },
+    "qwen7b": {
+     "solution": 159997125,
+     "tests_a": 923487001
+    },
+    "deepseek": {
+     "solution": 2036318930,
+     "tests_a": 1757238959
+    }
+   }
+  },
+  {
+   "task": "T13",
+   "text": "Implement add(a, b) in module.py to return the sum of two integers. Include pytest tests.",
+   "entry_point": "add",
+   "seeds": {
+    "qwen3b": {
+     "solution": 926238820,
+     "tests_a": 1225670168
+    },
+    "qwen7b": {
+     "solution": 2079886031,
+     "tests_a": 880639344
+    },
+    "deepseek": {
+     "solution": 768112910,
+     "tests_a": 463840453
+    }
+   }
+  },
+  {
+   "task": "T14",
+   "text": "Implement a function named get_status() in module.py that returns the string 'ready'. Include pytest tests.",
+   "entry_point": "get_status",
+   "seeds": {
+    "qwen3b": {
+     "solution": 949770351,
+     "tests_a": 848684235
+    },
+    "qwen7b": {
+     "solution": 466085561,
+     "tests_a": 329183667
+    },
+    "deepseek": {
+     "solution": 2000559432,
+     "tests_a": 1482135896
+    }
+   }
+  },
+  {
+   "task": "T15",
+   "text": "Implement is_even(n) in module.py, returning True exactly for even integers. Include pytest tests.",
+   "entry_point": "is_even",
+   "seeds": {
+    "qwen3b": {
+     "solution": 628233652,
+     "tests_a": 2027688040
+    },
+    "qwen7b": {
+     "solution": 33205491,
+     "tests_a": 130040554
+    },
+    "deepseek": {
+     "solution": 1399993836,
+     "tests_a": 932662031
+    }
+   }
+  },
+  {
+   "task": "T16",
+   "text": "Implement add_all(values) in module.py to return the sum of an iterable of integers. Include pytest tests.",
+   "entry_point": "add_all",
+   "seeds": {
+    "qwen3b": {
+     "solution": 935324331,
+     "tests_a": 969691165
+    },
+    "qwen7b": {
+     "solution": 1037654074,
+     "tests_a": 1943636968
+    },
+    "deepseek": {
+     "solution": 1723478109,
+     "tests_a": 1834988044
+    }
+   }
+  },
+  {
+   "task": "T17",
+   "text": "Implement double(n) in module.py to return twice an integer. Include pytest tests.",
+   "entry_point": "double",
+   "seeds": {
+    "qwen3b": {
+     "solution": 1357185711,
+     "tests_a": 252204816
+    },
+    "qwen7b": {
+     "solution": 1398428975,
+     "tests_a": 926700109
+    },
+    "deepseek": {
+     "solution": 580944669,
+     "tests_a": 241318330
+    }
+   }
+  },
+  {
+   "task": "T18",
+   "text": "Implement factorial(n) in module.py for non-negative integers. Raise ValueError for negative inputs. Include pytest tests.",
+   "entry_point": "factorial",
+   "seeds": {
+    "qwen3b": {
+     "solution": 661539662,
+     "tests_a": 285377421
+    },
+    "qwen7b": {
+     "solution": 904113088,
+     "tests_a": 189700900
+    },
+    "deepseek": {
+     "solution": 855371056,
+     "tests_a": 1359073206
+    }
+   }
+  },
+  {
+   "task": "T19",
+   "text": "Implement count_items(values) in module.py to return a dictionary mapping each item to its frequency. Include pytest tests.",
+   "entry_point": "count_items",
+   "seeds": {
+    "qwen3b": {
+     "solution": 220208478,
+     "tests_a": 602765562
+    },
+    "qwen7b": {
+     "solution": 1944443686,
+     "tests_a": 1061487367
+    },
+    "deepseek": {
+     "solution": 19846300,
+     "tests_a": 475451516
+    }
+   }
+  }
+ ]
+}
