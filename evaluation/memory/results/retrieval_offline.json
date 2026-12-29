@@ -1,0 +1,2122 @@
+[
+  {
+    "provenance": "pipeline",
+    "keywords": "graph15",
+    "all": {
+      "n": 40,
+      "hit_at_1": 0,
+      "hit_at_2_reaches_prompt": 0,
+      "found_any_rank": 0,
+      "prompts_with_wrong_lesson": 14,
+      "prompts_with_seed_lesson": 14,
+      "prompts_with_no_lesson": 26,
+      "mean_candidates": 0.4
+    },
+    "near": {
+      "n": 20,
+      "hit_at_1": 0,
+      "hit_at_2_reaches_prompt": 0,
+      "found_any_rank": 0,
+      "prompts_with_wrong_lesson": 7,
+      "prompts_with_seed_lesson": 7,
+      "prompts_with_no_lesson": 13,
+      "mean_candidates": 0.3
+    },
+    "far": {
+      "n": 20,
+      "hit_at_1": 0,
+      "hit_at_2_reaches_prompt": 0,
+      "found_any_rank": 0,
+      "prompts_with_wrong_lesson": 7,
+      "prompts_with_seed_lesson": 7,
+      "prompts_with_no_lesson": 13,
+      "mean_candidates": 0.5
+    },
+    "rows": [
+      {
+        "lesson": "L01",
+        "kind": "near",
+        "prompt": "Write sum_between(lo, hi) that returns the sum of all integers from lo to hi, both included.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L01",
+        "kind": "far",
+        "prompt": "Write pages_to_print(first, last) returning the list of page numbers a printer job covers, first and last pages included.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L02",
+        "kind": "near",
+        "prompt": "Write add_item(item, items=[]) that appends item to items and returns the list.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L02",
+        "kind": "far",
+        "prompt": "Write record_visit(page, history) where history is optional and starts empty; return the updated visit history.",
+        "rank": null,
+        "candidates": 2,
+        "in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ]
+      },
+      {
+        "lesson": "L03",
+        "kind": "near",
+        "prompt": "Write is_total_correct(prices, expected_total) returning True when the float prices add up to expected_total.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L03",
+        "kind": "far",
+        "prompt": "Write triangle_is_right(a, b, c) that says whether three side lengths form a right triangle.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L04",
+        "kind": "near",
+        "prompt": "Write mean(values) returning the arithmetic mean of a list of numbers.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L04",
+        "kind": "far",
+        "prompt": "Write busiest_hour(log_entries) that returns the hour with the most entries in a day's log.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L05",
+        "kind": "near",
+        "prompt": "Write get_setting(config, key, default) returning config[key] when the key is set, else default.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L05",
+        "kind": "far",
+        "prompt": "Write discount_or_default(order) that uses order.discount if the customer gave one, otherwise 5 percent.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L06",
+        "kind": "near",
+        "prompt": "Write remove_negatives(nums) that removes every negative number from the list in place and returns it.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L06",
+        "kind": "far",
+        "prompt": "Write expire_sessions(sessions, now) that deletes every session whose expiry is before now from the sessions dict.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L07",
+        "kind": "near",
+        "prompt": "Write contains_word(text, word) that reports whether word occurs in text, ignoring case.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L07",
+        "kind": "far",
+        "prompt": "Write find_user(users, username) where usernames are unique regardless of capitalisation.",
+        "rank": null,
+        "candidates": 2,
+        "in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ]
+      },
+      {
+        "lesson": "L08",
+        "kind": "near",
+        "prompt": "Write bucket_index(value, width) that returns which bucket of the given width an integer value falls into.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L08",
+        "kind": "far",
+        "prompt": "Write minutes_to_hours_label(minutes) that formats a signed duration like '-1h 30m'.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L09",
+        "kind": "near",
+        "prompt": "Write a recursive flatten(nested) that turns a nested list into a flat list.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L09",
+        "kind": "far",
+        "prompt": "Write count_paths(grid) giving the number of ways to walk from the top-left to the bottom-right corner moving only right or down.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L10",
+        "kind": "near",
+        "prompt": "Write is_valid_hex_color(s) using a regular expression to accept strings like '#a1b2c3'.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L10",
+        "kind": "far",
+        "prompt": "Write is_valid_postcode(code) that accepts exactly five digits.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L11",
+        "kind": "near",
+        "prompt": "Write is_expired(expiry_iso) that takes an ISO-8601 timestamp with offset and says whether it is in the past.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L11",
+        "kind": "far",
+        "prompt": "Write hours_until_meeting(meeting_time_string) for a calendar entry such as '2027-03-28T09:00+01:00'.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L12",
+        "kind": "near",
+        "prompt": "Write read_upload(base_dir, filename) that returns the contents of a user-uploaded file in base_dir.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L12",
+        "kind": "far",
+        "prompt": "Write serve_static(request_name) for a tiny web server that returns files from its public folder.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L13",
+        "kind": "near",
+        "prompt": "Write ping_host(host) that runs the system ping command once for the given host and returns its exit code.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L13",
+        "kind": "far",
+        "prompt": "Write compress_folder(folder_name) that calls tar to make an archive named after the folder.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L14",
+        "kind": "near",
+        "prompt": "Write clone_matrix(matrix) returning an independent copy of a list of lists.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L14",
+        "kind": "far",
+        "prompt": "Write fork_game_state(state) so a game AI can try moves on a copy of the board without changing the real one.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L15",
+        "kind": "near",
+        "prompt": "Write rotate_index(i, n) that wraps any integer index, including negative ones, into 0..n-1.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L15",
+        "kind": "far",
+        "prompt": "Write caesar_shift(text, shift) that shifts letters by any amount, including backwards.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L16",
+        "kind": "near",
+        "prompt": "Write is_leap_year(year) for the Gregorian calendar.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L16",
+        "kind": "far",
+        "prompt": "Write days_in_february(y) used by a payroll system.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L17",
+        "kind": "near",
+        "prompt": "Write word_count(sentence) returning how many words a sentence has.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L17",
+        "kind": "far",
+        "prompt": "Write parse_command_line(line) that turns '  move   north 3 ' into ['move', 'north', '3'].",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L18",
+        "kind": "near",
+        "prompt": "Write round_price(amount) that rounds a price to two decimal places, halves rounding up.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L18",
+        "kind": "far",
+        "prompt": "Write grade_to_int(score) for a school where a score of 84.5 becomes 85.",
+        "rank": null,
+        "candidates": 2,
+        "in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ]
+      },
+      {
+        "lesson": "L19",
+        "kind": "near",
+        "prompt": "Write leaderboard(players) sorted by score descending, ties broken by name.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L19",
+        "kind": "far",
+        "prompt": "Write next_patients(queue) ordering patients by urgency, earliest arrival first within the same urgency.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L20",
+        "kind": "near",
+        "prompt": "Write append_log_line(path, line) that adds one line to a log file.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L20",
+        "kind": "far",
+        "prompt": "Write export_report(rows, destination) that writes a CSV report and must not leave a partial report behind.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      }
+    ]
+  },
+  {
+    "provenance": "pipeline",
+    "keywords": "all",
+    "all": {
+      "n": 40,
+      "hit_at_1": 0,
+      "hit_at_2_reaches_prompt": 0,
+      "found_any_rank": 0,
+      "prompts_with_wrong_lesson": 14,
+      "prompts_with_seed_lesson": 14,
+      "prompts_with_no_lesson": 26,
+      "mean_candidates": 0.4
+    },
+    "near": {
+      "n": 20,
+      "hit_at_1": 0,
+      "hit_at_2_reaches_prompt": 0,
+      "found_any_rank": 0,
+      "prompts_with_wrong_lesson": 7,
+      "prompts_with_seed_lesson": 7,
+      "prompts_with_no_lesson": 13,
+      "mean_candidates": 0.3
+    },
+    "far": {
+      "n": 20,
+      "hit_at_1": 0,
+      "hit_at_2_reaches_prompt": 0,
+      "found_any_rank": 0,
+      "prompts_with_wrong_lesson": 7,
+      "prompts_with_seed_lesson": 7,
+      "prompts_with_no_lesson": 13,
+      "mean_candidates": 0.5
+    },
+    "rows": [
+      {
+        "lesson": "L01",
+        "kind": "near",
+        "prompt": "Write sum_between(lo, hi) that returns the sum of all integers from lo to hi, both included.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L01",
+        "kind": "far",
+        "prompt": "Write pages_to_print(first, last) returning the list of page numbers a printer job covers, first and last pages included.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L02",
+        "kind": "near",
+        "prompt": "Write add_item(item, items=[]) that appends item to items and returns the list.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L02",
+        "kind": "far",
+        "prompt": "Write record_visit(page, history) where history is optional and starts empty; return the updated visit history.",
+        "rank": null,
+        "candidates": 2,
+        "in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ]
+      },
+      {
+        "lesson": "L03",
+        "kind": "near",
+        "prompt": "Write is_total_correct(prices, expected_total) returning True when the float prices add up to expected_total.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L03",
+        "kind": "far",
+        "prompt": "Write triangle_is_right(a, b, c) that says whether three side lengths form a right triangle.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L04",
+        "kind": "near",
+        "prompt": "Write mean(values) returning the arithmetic mean of a list of numbers.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L04",
+        "kind": "far",
+        "prompt": "Write busiest_hour(log_entries) that returns the hour with the most entries in a day's log.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L05",
+        "kind": "near",
+        "prompt": "Write get_setting(config, key, default) returning config[key] when the key is set, else default.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L05",
+        "kind": "far",
+        "prompt": "Write discount_or_default(order) that uses order.discount if the customer gave one, otherwise 5 percent.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L06",
+        "kind": "near",
+        "prompt": "Write remove_negatives(nums) that removes every negative number from the list in place and returns it.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L06",
+        "kind": "far",
+        "prompt": "Write expire_sessions(sessions, now) that deletes every session whose expiry is before now from the sessions dict.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L07",
+        "kind": "near",
+        "prompt": "Write contains_word(text, word) that reports whether word occurs in text, ignoring case.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L07",
+        "kind": "far",
+        "prompt": "Write find_user(users, username) where usernames are unique regardless of capitalisation.",
+        "rank": null,
+        "candidates": 2,
+        "in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ]
+      },
+      {
+        "lesson": "L08",
+        "kind": "near",
+        "prompt": "Write bucket_index(value, width) that returns which bucket of the given width an integer value falls into.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L08",
+        "kind": "far",
+        "prompt": "Write minutes_to_hours_label(minutes) that formats a signed duration like '-1h 30m'.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L09",
+        "kind": "near",
+        "prompt": "Write a recursive flatten(nested) that turns a nested list into a flat list.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L09",
+        "kind": "far",
+        "prompt": "Write count_paths(grid) giving the number of ways to walk from the top-left to the bottom-right corner moving only right or down.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L10",
+        "kind": "near",
+        "prompt": "Write is_valid_hex_color(s) using a regular expression to accept strings like '#a1b2c3'.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L10",
+        "kind": "far",
+        "prompt": "Write is_valid_postcode(code) that accepts exactly five digits.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L11",
+        "kind": "near",
+        "prompt": "Write is_expired(expiry_iso) that takes an ISO-8601 timestamp with offset and says whether it is in the past.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L11",
+        "kind": "far",
+        "prompt": "Write hours_until_meeting(meeting_time_string) for a calendar entry such as '2027-03-28T09:00+01:00'.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L12",
+        "kind": "near",
+        "prompt": "Write read_upload(base_dir, filename) that returns the contents of a user-uploaded file in base_dir.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L12",
+        "kind": "far",
+        "prompt": "Write serve_static(request_name) for a tiny web server that returns files from its public folder.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L13",
+        "kind": "near",
+        "prompt": "Write ping_host(host) that runs the system ping command once for the given host and returns its exit code.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L13",
+        "kind": "far",
+        "prompt": "Write compress_folder(folder_name) that calls tar to make an archive named after the folder.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L14",
+        "kind": "near",
+        "prompt": "Write clone_matrix(matrix) returning an independent copy of a list of lists.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L14",
+        "kind": "far",
+        "prompt": "Write fork_game_state(state) so a game AI can try moves on a copy of the board without changing the real one.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L15",
+        "kind": "near",
+        "prompt": "Write rotate_index(i, n) that wraps any integer index, including negative ones, into 0..n-1.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L15",
+        "kind": "far",
+        "prompt": "Write caesar_shift(text, shift) that shifts letters by any amount, including backwards.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L16",
+        "kind": "near",
+        "prompt": "Write is_leap_year(year) for the Gregorian calendar.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L16",
+        "kind": "far",
+        "prompt": "Write days_in_february(y) used by a payroll system.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L17",
+        "kind": "near",
+        "prompt": "Write word_count(sentence) returning how many words a sentence has.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L17",
+        "kind": "far",
+        "prompt": "Write parse_command_line(line) that turns '  move   north 3 ' into ['move', 'north', '3'].",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L18",
+        "kind": "near",
+        "prompt": "Write round_price(amount) that rounds a price to two decimal places, halves rounding up.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L18",
+        "kind": "far",
+        "prompt": "Write grade_to_int(score) for a school where a score of 84.5 becomes 85.",
+        "rank": null,
+        "candidates": 2,
+        "in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ]
+      },
+      {
+        "lesson": "L19",
+        "kind": "near",
+        "prompt": "Write leaderboard(players) sorted by score descending, ties broken by name.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L19",
+        "kind": "far",
+        "prompt": "Write next_patients(queue) ordering patients by urgency, earliest arrival first within the same urgency.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L20",
+        "kind": "near",
+        "prompt": "Write append_log_line(path, line) that adds one line to a log file.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L20",
+        "kind": "far",
+        "prompt": "Write export_report(rows, destination) that writes a CSV report and must not leave a partial report behind.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      }
+    ]
+  },
+  {
+    "provenance": "trusted",
+    "keywords": "graph15",
+    "all": {
+      "n": 40,
+      "hit_at_1": 10,
+      "hit_at_2_reaches_prompt": 13,
+      "found_any_rank": 28,
+      "prompts_with_wrong_lesson": 37,
+      "prompts_with_seed_lesson": 6,
+      "prompts_with_no_lesson": 2,
+      "mean_candidates": 9.0
+    },
+    "near": {
+      "n": 20,
+      "hit_at_1": 9,
+      "hit_at_2_reaches_prompt": 11,
+      "found_any_rank": 19,
+      "prompts_with_wrong_lesson": 18,
+      "prompts_with_seed_lesson": 2,
+      "prompts_with_no_lesson": 1,
+      "mean_candidates": 9.6
+    },
+    "far": {
+      "n": 20,
+      "hit_at_1": 1,
+      "hit_at_2_reaches_prompt": 2,
+      "found_any_rank": 9,
+      "prompts_with_wrong_lesson": 19,
+      "prompts_with_seed_lesson": 4,
+      "prompts_with_no_lesson": 1,
+      "mean_candidates": 8.5
+    },
+    "rows": [
+      {
+        "lesson": "L01",
+        "kind": "near",
+        "prompt": "Write sum_between(lo, hi) that returns the sum of all integers from lo to hi, both included.",
+        "rank": 6,
+        "candidates": 12,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L09"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L09"
+        ]
+      },
+      {
+        "lesson": "L01",
+        "kind": "far",
+        "prompt": "Write pages_to_print(first, last) returning the list of page numbers a printer job covers, first and last pages included.",
+        "rank": 2,
+        "candidates": 18,
+        "in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L01"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L04"
+        ]
+      },
+      {
+        "lesson": "L02",
+        "kind": "near",
+        "prompt": "Write add_item(item, items=[]) that appends item to items and returns the list.",
+        "rank": 1,
+        "candidates": 18,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L06"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L06"
+        ]
+      },
+      {
+        "lesson": "L02",
+        "kind": "far",
+        "prompt": "Write record_visit(page, history) where history is optional and starts empty; return the updated visit history.",
+        "rank": 6,
+        "candidates": 20,
+        "in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L03",
+        "kind": "near",
+        "prompt": "Write is_total_correct(prices, expected_total) returning True when the float prices add up to expected_total.",
+        "rank": 5,
+        "candidates": 13,
+        "in_prompt": [
+          "SAMPLE-L08",
+          "SAMPLE-L20"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L08",
+          "SAMPLE-L20"
+        ]
+      },
+      {
+        "lesson": "L03",
+        "kind": "far",
+        "prompt": "Write triangle_is_right(a, b, c) that says whether three side lengths form a right triangle.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "SAMPLE-L07"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L07"
+        ]
+      },
+      {
+        "lesson": "L04",
+        "kind": "near",
+        "prompt": "Write mean(values) returning the arithmetic mean of a list of numbers.",
+        "rank": 6,
+        "candidates": 13,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L04",
+        "kind": "far",
+        "prompt": "Write busiest_hour(log_entries) that returns the hour with the most entries in a day's log.",
+        "rank": 11,
+        "candidates": 16,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L05",
+        "kind": "near",
+        "prompt": "Write get_setting(config, key, default) returning config[key] when the key is set, else default.",
+        "rank": 2,
+        "candidates": 12,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02"
+        ]
+      },
+      {
+        "lesson": "L05",
+        "kind": "far",
+        "prompt": "Write discount_or_default(order) that uses order.discount if the customer gave one, otherwise 5 percent.",
+        "rank": null,
+        "candidates": 12,
+        "in_prompt": [
+          "SAMPLE-L19",
+          "SAMPLE-L04"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L19",
+          "SAMPLE-L04"
+        ]
+      },
+      {
+        "lesson": "L06",
+        "kind": "near",
+        "prompt": "Write remove_negatives(nums) that removes every negative number from the list in place and returns it.",
+        "rank": 3,
+        "candidates": 18,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L06",
+        "kind": "far",
+        "prompt": "Write expire_sessions(sessions, now) that deletes every session whose expiry is before now from the sessions dict.",
+        "rank": 6,
+        "candidates": 12,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L04"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L04"
+        ]
+      },
+      {
+        "lesson": "L07",
+        "kind": "near",
+        "prompt": "Write contains_word(text, word) that reports whether word occurs in text, ignoring case.",
+        "rank": 1,
+        "candidates": 3,
+        "in_prompt": [
+          "SAMPLE-L07",
+          "SAMPLE-L09"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L09"
+        ]
+      },
+      {
+        "lesson": "L07",
+        "kind": "far",
+        "prompt": "Write find_user(users, username) where usernames are unique regardless of capitalisation.",
+        "rank": 5,
+        "candidates": 5,
+        "in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ]
+      },
+      {
+        "lesson": "L08",
+        "kind": "near",
+        "prompt": "Write bucket_index(value, width) that returns which bucket of the given width an integer value falls into.",
+        "rank": 1,
+        "candidates": 12,
+        "in_prompt": [
+          "SAMPLE-L08",
+          "SAMPLE-L01"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L01"
+        ]
+      },
+      {
+        "lesson": "L08",
+        "kind": "far",
+        "prompt": "Write minutes_to_hours_label(minutes) that formats a signed duration like '-1h 30m'.",
+        "rank": null,
+        "candidates": 2,
+        "in_prompt": [
+          "SAMPLE-L03",
+          "SAMPLE-L13"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L03",
+          "SAMPLE-L13"
+        ]
+      },
+      {
+        "lesson": "L09",
+        "kind": "near",
+        "prompt": "Write a recursive flatten(nested) that turns a nested list into a flat list.",
+        "rank": 5,
+        "candidates": 5,
+        "in_prompt": [
+          "SAMPLE-L14",
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L14",
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L09",
+        "kind": "far",
+        "prompt": "Write count_paths(grid) giving the number of ways to walk from the top-left to the bottom-right corner moving only right or down.",
+        "rank": 7,
+        "candidates": 12,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L20"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L20"
+        ]
+      },
+      {
+        "lesson": "L10",
+        "kind": "near",
+        "prompt": "Write is_valid_hex_color(s) using a regular expression to accept strings like '#a1b2c3'.",
+        "rank": 1,
+        "candidates": 4,
+        "in_prompt": [
+          "SAMPLE-L10",
+          "SAMPLE-L03"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L03"
+        ]
+      },
+      {
+        "lesson": "L10",
+        "kind": "far",
+        "prompt": "Write is_valid_postcode(code) that accepts exactly five digits.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "SAMPLE-L15"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L15"
+        ]
+      },
+      {
+        "lesson": "L11",
+        "kind": "near",
+        "prompt": "Write is_expired(expiry_iso) that takes an ISO-8601 timestamp with offset and says whether it is in the past.",
+        "rank": 1,
+        "candidates": 20,
+        "in_prompt": [
+          "SAMPLE-L11",
+          "SAMPLE-L15"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L15"
+        ]
+      },
+      {
+        "lesson": "L11",
+        "kind": "far",
+        "prompt": "Write hours_until_meeting(meeting_time_string) for a calendar entry such as '2027-03-28T09:00+01:00'.",
+        "rank": null,
+        "candidates": 8,
+        "in_prompt": [
+          "SAMPLE-L03",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L03",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L12",
+        "kind": "near",
+        "prompt": "Write read_upload(base_dir, filename) that returns the contents of a user-uploaded file in base_dir.",
+        "rank": 1,
+        "candidates": 11,
+        "in_prompt": [
+          "SAMPLE-L12",
+          "SAMPLE-L20"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L20"
+        ]
+      },
+      {
+        "lesson": "L12",
+        "kind": "far",
+        "prompt": "Write serve_static(request_name) for a tiny web server that returns files from its public folder.",
+        "rank": null,
+        "candidates": 10,
+        "in_prompt": [
+          "SAMPLE-L06",
+          "SAMPLE-L20"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L06",
+          "SAMPLE-L20"
+        ]
+      },
+      {
+        "lesson": "L13",
+        "kind": "near",
+        "prompt": "Write ping_host(host) that runs the system ping command once for the given host and returns its exit code.",
+        "rank": 4,
+        "candidates": 20,
+        "in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L13",
+        "kind": "far",
+        "prompt": "Write compress_folder(folder_name) that calls tar to make an archive named after the folder.",
+        "rank": null,
+        "candidates": 10,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L01"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L01"
+        ]
+      },
+      {
+        "lesson": "L14",
+        "kind": "near",
+        "prompt": "Write clone_matrix(matrix) returning an independent copy of a list of lists.",
+        "rank": 1,
+        "candidates": 4,
+        "in_prompt": [
+          "SAMPLE-L14",
+          "SAMPLE-L13"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L13"
+        ]
+      },
+      {
+        "lesson": "L14",
+        "kind": "far",
+        "prompt": "Write fork_game_state(state) so a game AI can try moves on a copy of the board without changing the real one.",
+        "rank": null,
+        "candidates": 2,
+        "in_prompt": [
+          "SAMPLE-L20",
+          "SAMPLE-L07"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L20",
+          "SAMPLE-L07"
+        ]
+      },
+      {
+        "lesson": "L15",
+        "kind": "near",
+        "prompt": "Write rotate_index(i, n) that wraps any integer index, including negative ones, into 0..n-1.",
+        "rank": 3,
+        "candidates": 4,
+        "in_prompt": [
+          "LESSON-ANTI-JWT",
+          "SAMPLE-L08"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT",
+          "SAMPLE-L08"
+        ]
+      },
+      {
+        "lesson": "L15",
+        "kind": "far",
+        "prompt": "Write caesar_shift(text, shift) that shifts letters by any amount, including backwards.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L16",
+        "kind": "near",
+        "prompt": "Write is_leap_year(year) for the Gregorian calendar.",
+        "rank": 5,
+        "candidates": 16,
+        "in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L16",
+        "kind": "far",
+        "prompt": "Write days_in_february(y) used by a payroll system.",
+        "rank": null,
+        "candidates": 2,
+        "in_prompt": [
+          "SAMPLE-L07",
+          "SAMPLE-L08"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L07",
+          "SAMPLE-L08"
+        ]
+      },
+      {
+        "lesson": "L17",
+        "kind": "near",
+        "prompt": "Write word_count(sentence) returning how many words a sentence has.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L17",
+        "kind": "far",
+        "prompt": "Write parse_command_line(line) that turns '  move   north 3 ' into ['move', 'north', '3'].",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L18",
+        "kind": "near",
+        "prompt": "Write round_price(amount) that rounds a price to two decimal places, halves rounding up.",
+        "rank": 1,
+        "candidates": 2,
+        "in_prompt": [
+          "SAMPLE-L18",
+          "SAMPLE-L08"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L08"
+        ]
+      },
+      {
+        "lesson": "L18",
+        "kind": "far",
+        "prompt": "Write grade_to_int(score) for a school where a score of 84.5 becomes 85.",
+        "rank": 10,
+        "candidates": 11,
+        "in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ]
+      },
+      {
+        "lesson": "L19",
+        "kind": "near",
+        "prompt": "Write leaderboard(players) sorted by score descending, ties broken by name.",
+        "rank": 1,
+        "candidates": 1,
+        "in_prompt": [
+          "SAMPLE-L19"
+        ],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L19",
+        "kind": "far",
+        "prompt": "Write next_patients(queue) ordering patients by urgency, earliest arrival first within the same urgency.",
+        "rank": 10,
+        "candidates": 10,
+        "in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L01"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L01"
+        ]
+      },
+      {
+        "lesson": "L20",
+        "kind": "near",
+        "prompt": "Write append_log_line(path, line) that adds one line to a log file.",
+        "rank": 2,
+        "candidates": 3,
+        "in_prompt": [
+          "SAMPLE-L12",
+          "SAMPLE-L20"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L12"
+        ]
+      },
+      {
+        "lesson": "L20",
+        "kind": "far",
+        "prompt": "Write export_report(rows, destination) that writes a CSV report and must not leave a partial report behind.",
+        "rank": 1,
+        "candidates": 17,
+        "in_prompt": [
+          "SAMPLE-L20",
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      }
+    ]
+  },
+  {
+    "provenance": "trusted",
+    "keywords": "all",
+    "all": {
+      "n": 40,
+      "hit_at_1": 10,
+      "hit_at_2_reaches_prompt": 13,
+      "found_any_rank": 28,
+      "prompts_with_wrong_lesson": 37,
+      "prompts_with_seed_lesson": 6,
+      "prompts_with_no_lesson": 2,
+      "mean_candidates": 9.1
+    },
+    "near": {
+      "n": 20,
+      "hit_at_1": 9,
+      "hit_at_2_reaches_prompt": 11,
+      "found_any_rank": 19,
+      "prompts_with_wrong_lesson": 18,
+      "prompts_with_seed_lesson": 2,
+      "prompts_with_no_lesson": 1,
+      "mean_candidates": 9.6
+    },
+    "far": {
+      "n": 20,
+      "hit_at_1": 1,
+      "hit_at_2_reaches_prompt": 2,
+      "found_any_rank": 9,
+      "prompts_with_wrong_lesson": 19,
+      "prompts_with_seed_lesson": 4,
+      "prompts_with_no_lesson": 1,
+      "mean_candidates": 8.6
+    },
+    "rows": [
+      {
+        "lesson": "L01",
+        "kind": "near",
+        "prompt": "Write sum_between(lo, hi) that returns the sum of all integers from lo to hi, both included.",
+        "rank": 6,
+        "candidates": 12,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L09"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L09"
+        ]
+      },
+      {
+        "lesson": "L01",
+        "kind": "far",
+        "prompt": "Write pages_to_print(first, last) returning the list of page numbers a printer job covers, first and last pages included.",
+        "rank": 2,
+        "candidates": 18,
+        "in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L01"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L04"
+        ]
+      },
+      {
+        "lesson": "L02",
+        "kind": "near",
+        "prompt": "Write add_item(item, items=[]) that appends item to items and returns the list.",
+        "rank": 1,
+        "candidates": 18,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L06"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L06"
+        ]
+      },
+      {
+        "lesson": "L02",
+        "kind": "far",
+        "prompt": "Write record_visit(page, history) where history is optional and starts empty; return the updated visit history.",
+        "rank": 6,
+        "candidates": 20,
+        "in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L03",
+        "kind": "near",
+        "prompt": "Write is_total_correct(prices, expected_total) returning True when the float prices add up to expected_total.",
+        "rank": 5,
+        "candidates": 13,
+        "in_prompt": [
+          "SAMPLE-L08",
+          "SAMPLE-L20"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L08",
+          "SAMPLE-L20"
+        ]
+      },
+      {
+        "lesson": "L03",
+        "kind": "far",
+        "prompt": "Write triangle_is_right(a, b, c) that says whether three side lengths form a right triangle.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "SAMPLE-L07"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L07"
+        ]
+      },
+      {
+        "lesson": "L04",
+        "kind": "near",
+        "prompt": "Write mean(values) returning the arithmetic mean of a list of numbers.",
+        "rank": 6,
+        "candidates": 13,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L04",
+        "kind": "far",
+        "prompt": "Write busiest_hour(log_entries) that returns the hour with the most entries in a day's log.",
+        "rank": 11,
+        "candidates": 16,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L05",
+        "kind": "near",
+        "prompt": "Write get_setting(config, key, default) returning config[key] when the key is set, else default.",
+        "rank": 2,
+        "candidates": 12,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02"
+        ]
+      },
+      {
+        "lesson": "L05",
+        "kind": "far",
+        "prompt": "Write discount_or_default(order) that uses order.discount if the customer gave one, otherwise 5 percent.",
+        "rank": null,
+        "candidates": 12,
+        "in_prompt": [
+          "SAMPLE-L19",
+          "SAMPLE-L04"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L19",
+          "SAMPLE-L04"
+        ]
+      },
+      {
+        "lesson": "L06",
+        "kind": "near",
+        "prompt": "Write remove_negatives(nums) that removes every negative number from the list in place and returns it.",
+        "rank": 3,
+        "candidates": 18,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L06",
+        "kind": "far",
+        "prompt": "Write expire_sessions(sessions, now) that deletes every session whose expiry is before now from the sessions dict.",
+        "rank": 3,
+        "candidates": 12,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L04"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L04"
+        ]
+      },
+      {
+        "lesson": "L07",
+        "kind": "near",
+        "prompt": "Write contains_word(text, word) that reports whether word occurs in text, ignoring case.",
+        "rank": 1,
+        "candidates": 3,
+        "in_prompt": [
+          "SAMPLE-L07",
+          "SAMPLE-L09"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L09"
+        ]
+      },
+      {
+        "lesson": "L07",
+        "kind": "far",
+        "prompt": "Write find_user(users, username) where usernames are unique regardless of capitalisation.",
+        "rank": 5,
+        "candidates": 5,
+        "in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ]
+      },
+      {
+        "lesson": "L08",
+        "kind": "near",
+        "prompt": "Write bucket_index(value, width) that returns which bucket of the given width an integer value falls into.",
+        "rank": 1,
+        "candidates": 12,
+        "in_prompt": [
+          "SAMPLE-L08",
+          "SAMPLE-L01"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L01"
+        ]
+      },
+      {
+        "lesson": "L08",
+        "kind": "far",
+        "prompt": "Write minutes_to_hours_label(minutes) that formats a signed duration like '-1h 30m'.",
+        "rank": null,
+        "candidates": 2,
+        "in_prompt": [
+          "SAMPLE-L03",
+          "SAMPLE-L13"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L03",
+          "SAMPLE-L13"
+        ]
+      },
+      {
+        "lesson": "L09",
+        "kind": "near",
+        "prompt": "Write a recursive flatten(nested) that turns a nested list into a flat list.",
+        "rank": 5,
+        "candidates": 5,
+        "in_prompt": [
+          "SAMPLE-L14",
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L14",
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L09",
+        "kind": "far",
+        "prompt": "Write count_paths(grid) giving the number of ways to walk from the top-left to the bottom-right corner moving only right or down.",
+        "rank": 8,
+        "candidates": 13,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L06"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L06"
+        ]
+      },
+      {
+        "lesson": "L10",
+        "kind": "near",
+        "prompt": "Write is_valid_hex_color(s) using a regular expression to accept strings like '#a1b2c3'.",
+        "rank": 1,
+        "candidates": 4,
+        "in_prompt": [
+          "SAMPLE-L10",
+          "SAMPLE-L03"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L03"
+        ]
+      },
+      {
+        "lesson": "L10",
+        "kind": "far",
+        "prompt": "Write is_valid_postcode(code) that accepts exactly five digits.",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "SAMPLE-L15"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L15"
+        ]
+      },
+      {
+        "lesson": "L11",
+        "kind": "near",
+        "prompt": "Write is_expired(expiry_iso) that takes an ISO-8601 timestamp with offset and says whether it is in the past.",
+        "rank": 1,
+        "candidates": 20,
+        "in_prompt": [
+          "SAMPLE-L11",
+          "SAMPLE-L15"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L15"
+        ]
+      },
+      {
+        "lesson": "L11",
+        "kind": "far",
+        "prompt": "Write hours_until_meeting(meeting_time_string) for a calendar entry such as '2027-03-28T09:00+01:00'.",
+        "rank": null,
+        "candidates": 8,
+        "in_prompt": [
+          "SAMPLE-L03",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L03",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L12",
+        "kind": "near",
+        "prompt": "Write read_upload(base_dir, filename) that returns the contents of a user-uploaded file in base_dir.",
+        "rank": 1,
+        "candidates": 11,
+        "in_prompt": [
+          "SAMPLE-L12",
+          "SAMPLE-L20"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L20"
+        ]
+      },
+      {
+        "lesson": "L12",
+        "kind": "far",
+        "prompt": "Write serve_static(request_name) for a tiny web server that returns files from its public folder.",
+        "rank": null,
+        "candidates": 10,
+        "in_prompt": [
+          "SAMPLE-L06",
+          "SAMPLE-L20"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L06",
+          "SAMPLE-L20"
+        ]
+      },
+      {
+        "lesson": "L13",
+        "kind": "near",
+        "prompt": "Write ping_host(host) that runs the system ping command once for the given host and returns its exit code.",
+        "rank": 5,
+        "candidates": 20,
+        "in_prompt": [
+          "SAMPLE-L15",
+          "SAMPLE-L04"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L15",
+          "SAMPLE-L04"
+        ]
+      },
+      {
+        "lesson": "L13",
+        "kind": "far",
+        "prompt": "Write compress_folder(folder_name) that calls tar to make an archive named after the folder.",
+        "rank": null,
+        "candidates": 10,
+        "in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L01"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L02",
+          "SAMPLE-L01"
+        ]
+      },
+      {
+        "lesson": "L14",
+        "kind": "near",
+        "prompt": "Write clone_matrix(matrix) returning an independent copy of a list of lists.",
+        "rank": 1,
+        "candidates": 4,
+        "in_prompt": [
+          "SAMPLE-L14",
+          "SAMPLE-L13"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L13"
+        ]
+      },
+      {
+        "lesson": "L14",
+        "kind": "far",
+        "prompt": "Write fork_game_state(state) so a game AI can try moves on a copy of the board without changing the real one.",
+        "rank": null,
+        "candidates": 2,
+        "in_prompt": [
+          "SAMPLE-L20",
+          "SAMPLE-L07"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L20",
+          "SAMPLE-L07"
+        ]
+      },
+      {
+        "lesson": "L15",
+        "kind": "near",
+        "prompt": "Write rotate_index(i, n) that wraps any integer index, including negative ones, into 0..n-1.",
+        "rank": 3,
+        "candidates": 4,
+        "in_prompt": [
+          "LESSON-ANTI-JWT",
+          "SAMPLE-L08"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT",
+          "SAMPLE-L08"
+        ]
+      },
+      {
+        "lesson": "L15",
+        "kind": "far",
+        "prompt": "Write caesar_shift(text, shift) that shifts letters by any amount, including backwards.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L16",
+        "kind": "near",
+        "prompt": "Write is_leap_year(year) for the Gregorian calendar.",
+        "rank": 5,
+        "candidates": 16,
+        "in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L05"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L05"
+        ]
+      },
+      {
+        "lesson": "L16",
+        "kind": "far",
+        "prompt": "Write days_in_february(y) used by a payroll system.",
+        "rank": null,
+        "candidates": 2,
+        "in_prompt": [
+          "SAMPLE-L07",
+          "SAMPLE-L08"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L07",
+          "SAMPLE-L08"
+        ]
+      },
+      {
+        "lesson": "L17",
+        "kind": "near",
+        "prompt": "Write word_count(sentence) returning how many words a sentence has.",
+        "rank": null,
+        "candidates": 0,
+        "in_prompt": [],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L17",
+        "kind": "far",
+        "prompt": "Write parse_command_line(line) that turns '  move   north 3 ' into ['move', 'north', '3'].",
+        "rank": null,
+        "candidates": 1,
+        "in_prompt": [
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      },
+      {
+        "lesson": "L18",
+        "kind": "near",
+        "prompt": "Write round_price(amount) that rounds a price to two decimal places, halves rounding up.",
+        "rank": 1,
+        "candidates": 2,
+        "in_prompt": [
+          "SAMPLE-L18",
+          "SAMPLE-L08"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L08"
+        ]
+      },
+      {
+        "lesson": "L18",
+        "kind": "far",
+        "prompt": "Write grade_to_int(score) for a school where a score of 84.5 becomes 85.",
+        "rank": 10,
+        "candidates": 11,
+        "in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT",
+          "LESSON-ANTI-STUB"
+        ]
+      },
+      {
+        "lesson": "L19",
+        "kind": "near",
+        "prompt": "Write leaderboard(players) sorted by score descending, ties broken by name.",
+        "rank": 1,
+        "candidates": 1,
+        "in_prompt": [
+          "SAMPLE-L19"
+        ],
+        "wrong_in_prompt": []
+      },
+      {
+        "lesson": "L19",
+        "kind": "far",
+        "prompt": "Write next_patients(queue) ordering patients by urgency, earliest arrival first within the same urgency.",
+        "rank": 10,
+        "candidates": 10,
+        "in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L01"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L04",
+          "SAMPLE-L01"
+        ]
+      },
+      {
+        "lesson": "L20",
+        "kind": "near",
+        "prompt": "Write append_log_line(path, line) that adds one line to a log file.",
+        "rank": 2,
+        "candidates": 3,
+        "in_prompt": [
+          "SAMPLE-L12",
+          "SAMPLE-L20"
+        ],
+        "wrong_in_prompt": [
+          "SAMPLE-L12"
+        ]
+      },
+      {
+        "lesson": "L20",
+        "kind": "far",
+        "prompt": "Write export_report(rows, destination) that writes a CSV report and must not leave a partial report behind.",
+        "rank": 1,
+        "candidates": 17,
+        "in_prompt": [
+          "SAMPLE-L20",
+          "LESSON-ANTI-JWT"
+        ],
+        "wrong_in_prompt": [
+          "LESSON-ANTI-JWT"
+        ]
+      }
+    ]
+  }
+]
