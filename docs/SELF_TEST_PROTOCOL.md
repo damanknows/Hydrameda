@@ -377,7 +377,7 @@ every seed, while plain set order did change), `test_crossmodel_each_call_gets_a
 **The cross-model result will be reported whatever it shows**: favourable, unfavourable or null,
 including every NOT SURE, infrastructure error and agreement on a wrong answer.
 
-## Amendment 5 (2026-12-29 18:45 IST, during DeepSeek round 1; no DeepSeek or cross-model rate seen)
+## Amendment 5 (2026-12-29 18:39 IST, during DeepSeek round 1; no DeepSeek or cross-model rate seen)
 
 **Decision.** DeepSeek stops after round 1. Round 1 is generated and scored in full; round 2 does not
 start. **Round 1 is DeepSeek's final data for this paper.** Any later DeepSeek round will be a separate,
