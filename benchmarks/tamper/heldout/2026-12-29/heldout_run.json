@@ -1,0 +1,11 @@
+{
+ "cases_sha256": "6e787c811cff3ae0cd332260a6dde8f5c928347b7812524d1b85b9ca5027cd1d",
+ "pinned": {
+  "V0": "8819ac10cee17704ca7b248b4dc049ef3044c41a",
+  "V1": "b27f9da3173767c71e138a86c3f491e9d61a9374",
+  "V2": "21d3128badae23575f4440a45464ac6d46d0c0f3"
+ },
+ "started": "2026-12-29T13:49:21+0530",
+ "valid": 37,
+ "rejected": 0
+}
