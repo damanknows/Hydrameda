@@ -1,0 +1,73 @@
+{
+ "rounds": [
+  1
+ ],
+ "gen_records": 489,
+ "gen_expected": 489,
+ "gen_missing": 0,
+ "gen_unexpected": 0,
+ "gen_duplicates": 0,
+ "wrong_seed": 0,
+ "wrong_options": 0,
+ "wrong_prompt_version": 0,
+ "wrong_model": 0,
+ "wrong_prompt": 0,
+ "request_timeout_s": 1800.0,
+ "max_wall_s": 385.786,
+ "timed_out_calls": 0,
+ "log_infra_errors": 0,
+ "by_kind": {
+  "solution": {
+   "records": 163,
+   "done_reason": {
+    "stop": 163
+   },
+   "empty_reply": 0,
+   "output_tokens_max": 392,
+   "prompt_tokens_max": 599,
+   "model_failure": 0
+  },
+  "tests_a": {
+   "records": 163,
+   "done_reason": {
+    "stop": 163
+   },
+   "empty_reply": 0,
+   "output_tokens_max": 749,
+   "prompt_tokens_max": 642,
+   "asserts_kept": 1603,
+   "asserts_invalid": 11,
+   "invalid_reasons": {
+    "name": 10,
+    "syntax": 1
+   },
+   "valid_asserts_over_10_dropped": 35,
+   "other_code_lines": 46,
+   "suites_no_verdict": 1,
+   "replies_with_asserts_outside_parsed_block": 0
+  },
+  "tests_b": {
+   "records": 163,
+   "done_reason": {
+    "stop": 162,
+    "length": 1
+   },
+   "empty_reply": 0,
+   "output_tokens_max": 1024,
+   "prompt_tokens_max": 1091,
+   "asserts_kept": 1612,
+   "asserts_invalid": 0,
+   "invalid_reasons": {},
+   "valid_asserts_over_10_dropped": 21,
+   "other_code_lines": 4,
+   "suites_no_verdict": 1,
+   "replies_with_asserts_outside_parsed_block": 0
+  }
+ },
+ "score_records": 974,
+ "score_duplicates": 0,
+ "score_sandbox_error": 0,
+ "score_missing_code": 0,
+ "units_complete": 163,
+ "units_missing_solution_scores": 0
+}
