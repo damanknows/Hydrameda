@@ -579,3 +579,66 @@ def test_planned_marks_b_counts_and_paired_difference() -> None:
     assert res["paired_wrong_accept"]["difference_90_minus_100"] == round(10 / 30, 4)
     assert res["paired_wrong_accept"]["units_changed"] == 10
     assert res["mark_100"]["correct_reject_rate"]["denominator"] == 10
+
+
+def _fake_scorer(code: str, suite: dict) -> object:
+    """In-process stand-in for the sandbox: same verdict shape as the trusted runner."""
+    from evaluation.humaneval_official import ScoreResult
+
+    ns: dict = {}
+    try:
+        exec(code, ns)  # noqa: S102 - test fixtures only
+    except BaseException as e:  # noqa: BLE001 - the real child catches BaseException too
+        return ScoreResult(status="WRONG_INTERFACE", detail=f"import failed: {type(e).__name__}")
+    fn = ns[suite["entry_point"]]
+
+    def proxy(*a, **k):
+        try:
+            return fn(*a, **k)
+        except Exception as e:  # noqa: BLE001
+            raise RuntimeError(f"candidate raised {type(e).__name__}") from None
+    tns: dict = {}
+    exec(suite["test"], tns)  # noqa: S102
+    try:
+        tns["check"](proxy)
+    except Exception as e:  # noqa: BLE001
+        return ScoreResult(status="FAIL", detail=f"{type(e).__name__}: {str(e)[:300]}")
+    return ScoreResult(status="PASS")
+
+
+def test_crossmodel_inputs_ignore_expected_values() -> None:
+    from evaluation.self_test import crossmodel as cm
+
+    got = cm.inputs_of_assert("assert f(1, [2, 3], k='x') == 99 and f(-4) > f(f(0))", "f")
+    assert ((1, [2, 3]), {"k": "x"}) in got and ((-4,), {}) in got and ((0,), {}) in got
+    assert all(99 not in a for a, _ in got)  # the expected value is never an input
+    assert cm.canon({"b": 1, "a": 2}) == cm.canon({"a": 2, "b": 1})
+    assert cm.canon(1) != cm.canon(1.0) != cm.canon(True)
+
+
+def test_crossmodel_probe_hashes_and_requeue() -> None:
+    from evaluation.self_test import crossmodel as cm
+
+    prob = {"prompt": "", "entry_point": "f"}
+    inputs = [((i,), {}) for i in range(23)]
+    toks, notes = cm.run_on_inputs("def f(x):\n    if x == 5:\n        raise ValueError\n    return x * 2\n",
+                                   prob, inputs, _fake_scorer)
+    assert len(toks) == 23 and toks[5] == "E" and notes == []
+    assert toks[3].split("/")[0] == cm.h(cm.canon(6))
+    toks, _ = cm.run_on_inputs("raise SystemExit\n", prob, inputs[:3], _fake_scorer)
+    assert toks == ["E", "E", "E"]
+
+
+def test_crossmodel_expected_values_and_verdict() -> None:
+    from evaluation.self_test import crossmodel as cm
+
+    v = {k: f"{k}{k}/{k}{k}" for k in "abcd"}
+    outputs = {("J1", "T"): [dict(v)], ("J2", "T"): [dict(v), {**v, "d": "zz/zz"}]}
+    ib = {"J1": {"a", "b"}, "J2": {"c", "d", "e"}}
+    kept = cm.expected_values("T", ["J1", "J2"], ib, outputs)
+    assert set(kept) == {"a", "b", "c"}  # d: judges disagree; e: nobody ran it
+    assert cm.verdict(dict(v), kept) == "ACCEPT"
+    assert cm.verdict({**v, "b": "E"}, kept) == "REJECT"
+    assert cm.verdict(dict(v), {"a": "aa"}) == "NOT_SURE"
+    one_judge_missing = {("J1", "T"): [dict(v)]}
+    assert cm.expected_values("T", ["J1", "J2"], ib, one_judge_missing) == {}
