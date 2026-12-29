@@ -1,0 +1,222 @@
+{
+ "planned_B_90_vs_100": {
+  "plus": {
+   "suite": "B",
+   "ground": "plus",
+   "mark_90": {
+    "wrong_accept_rate": {
+     "numerator": 14,
+     "denominator": 58,
+     "problems_in_denominator": 37,
+     "reportable": true,
+     "rate": 0.2414,
+     "ci95": [
+      0.1167,
+      0.3778
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 108,
+     "denominator": 266,
+     "problems_in_denominator": 142,
+     "reportable": true,
+     "rate": 0.406,
+     "ci95": [
+      0.3297,
+      0.4825
+     ]
+    }
+   },
+   "mark_100": {
+    "wrong_accept_rate": {
+     "numerator": 6,
+     "denominator": 58,
+     "problems_in_denominator": 37,
+     "reportable": true,
+     "rate": 0.1034,
+     "ci95": [
+      0.0164,
+      0.2143
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 142,
+     "denominator": 266,
+     "problems_in_denominator": 142,
+     "reportable": true,
+     "rate": 0.5338,
+     "ci95": [
+      0.4598,
+      0.6089
+     ]
+    }
+   },
+   "paired_wrong_accept": {
+    "n": 58,
+    "problems": 37,
+    "units_changed": 8,
+    "reportable": true,
+    "difference_90_minus_100": 0.1379,
+    "ci95": [
+     0.0508,
+     0.2414
+    ]
+   },
+   "paired_correct_reject": {
+    "n": 266,
+    "problems": 142,
+    "units_changed": 34,
+    "reportable": true,
+    "difference_90_minus_100": -0.1278,
+    "ci95": [
+     -0.1713,
+     -0.0881
+    ]
+   }
+  },
+  "base": {
+   "suite": "B",
+   "ground": "base",
+   "mark_90": {
+    "wrong_accept_rate": {
+     "numerator": 5,
+     "denominator": 44,
+     "problems_in_denominator": 29,
+     "reportable": true,
+     "rate": 0.1136,
+     "ci95": [
+      0.025,
+      0.2258
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 113,
+     "denominator": 280,
+     "problems_in_denominator": 148,
+     "reportable": true,
+     "rate": 0.4036,
+     "ci95": [
+      0.3286,
+      0.4786
+     ]
+    }
+   },
+   "mark_100": {
+    "wrong_accept_rate": {
+     "numerator": 1,
+     "denominator": 44,
+     "problems_in_denominator": 29,
+     "reportable": true,
+     "rate": 0.0227,
+     "ci95": [
+      0.0,
+      0.0789
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 151,
+     "denominator": 280,
+     "problems_in_denominator": 148,
+     "reportable": true,
+     "rate": 0.5393,
+     "ci95": [
+      0.4667,
+      0.6113
+     ]
+    }
+   },
+   "paired_wrong_accept": {
+    "n": 44,
+    "problems": 29,
+    "units_changed": 4,
+    "reportable": true,
+    "difference_90_minus_100": 0.0909,
+    "ci95": [
+     0.0213,
+     0.1905
+    ]
+   },
+   "paired_correct_reject": {
+    "n": 280,
+    "problems": 148,
+    "units_changed": 38,
+    "reportable": true,
+    "difference_90_minus_100": -0.1357,
+    "ci95": [
+     -0.1796,
+     -0.0951
+    ]
+   }
+  }
+ },
+ "secondary": {
+  "plus": {
+   "A": {
+    "asserts": 3221,
+    "wrong_asserts": 544,
+    "suites": 325,
+    "broken_suites": 190
+   },
+   "B": {
+    "asserts": 3228,
+    "wrong_asserts": 566,
+    "suites": 324,
+    "broken_suites": 193
+   },
+   "filtered_suites": {
+    "A|correct": {
+     "ACCEPT": 263,
+     "NO_ASSERTS_LEFT": 2,
+     "REJECT": 2
+    },
+    "A|wrong": {
+     "ACCEPT": 19,
+     "REJECT": 39
+    },
+    "B|correct": {
+     "ACCEPT": 261,
+     "NO_ASSERTS_LEFT": 3,
+     "REJECT": 2
+    },
+    "B|wrong": {
+     "ACCEPT": 19,
+     "REJECT": 39
+    }
+   }
+  },
+  "base": {
+   "A": {
+    "asserts": 3221,
+    "wrong_asserts": 544,
+    "suites": 325,
+    "broken_suites": 190
+   },
+   "B": {
+    "asserts": 3228,
+    "wrong_asserts": 566,
+    "suites": 324,
+    "broken_suites": 193
+   },
+   "filtered_suites": {
+    "A|correct": {
+     "ACCEPT": 277,
+     "NO_ASSERTS_LEFT": 2,
+     "REJECT": 2
+    },
+    "A|wrong": {
+     "ACCEPT": 5,
+     "REJECT": 39
+    },
+    "B|correct": {
+     "ACCEPT": 275,
+     "NO_ASSERTS_LEFT": 3,
+     "REJECT": 2
+    },
+    "B|wrong": {
+     "ACCEPT": 5,
+     "REJECT": 39
+    }
+   }
+  }
+ }
+}

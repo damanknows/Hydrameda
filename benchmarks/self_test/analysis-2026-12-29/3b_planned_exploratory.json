@@ -1,0 +1,222 @@
+{
+ "planned_B_90_vs_100": {
+  "plus": {
+   "suite": "B",
+   "ground": "plus",
+   "mark_90": {
+    "wrong_accept_rate": {
+     "numerator": 4,
+     "denominator": 35,
+     "problems_in_denominator": 35,
+     "reportable": true,
+     "rate": 0.1143,
+     "ci95": [
+      0.025,
+      0.2326
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 63,
+     "denominator": 128,
+     "problems_in_denominator": 128,
+     "reportable": true,
+     "rate": 0.4922,
+     "ci95": [
+      0.405,
+      0.5778
+     ]
+    }
+   },
+   "mark_100": {
+    "wrong_accept_rate": {
+     "numerator": 3,
+     "denominator": 35,
+     "problems_in_denominator": 35,
+     "reportable": true,
+     "rate": 0.0857,
+     "ci95": [
+      0.0,
+      0.1923
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 84,
+     "denominator": 128,
+     "problems_in_denominator": 128,
+     "reportable": true,
+     "rate": 0.6562,
+     "ci95": [
+      0.5714,
+      0.7372
+     ]
+    }
+   },
+   "paired_wrong_accept": {
+    "n": 35,
+    "problems": 35,
+    "units_changed": 1,
+    "reportable": true,
+    "difference_90_minus_100": 0.0286,
+    "ci95": [
+     0.0,
+     0.0857
+    ]
+   },
+   "paired_correct_reject": {
+    "n": 128,
+    "problems": 128,
+    "units_changed": 21,
+    "reportable": true,
+    "difference_90_minus_100": -0.1641,
+    "ci95": [
+     -0.2266,
+     -0.1016
+    ]
+   }
+  },
+  "base": {
+   "suite": "B",
+   "ground": "base",
+   "mark_90": {
+    "wrong_accept_rate": {
+     "numerator": 2,
+     "denominator": 30,
+     "problems_in_denominator": 30,
+     "reportable": true,
+     "rate": 0.0667,
+     "ci95": [
+      0.0,
+      0.1714
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 66,
+     "denominator": 133,
+     "problems_in_denominator": 133,
+     "reportable": true,
+     "rate": 0.4962,
+     "ci95": [
+      0.4101,
+      0.5797
+     ]
+    }
+   },
+   "mark_100": {
+    "wrong_accept_rate": {
+     "numerator": 1,
+     "denominator": 30,
+     "problems_in_denominator": 30,
+     "reportable": true,
+     "rate": 0.0333,
+     "ci95": [
+      0.0,
+      0.1111
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 87,
+     "denominator": 133,
+     "problems_in_denominator": 133,
+     "reportable": true,
+     "rate": 0.6541,
+     "ci95": [
+      0.5714,
+      0.7348
+     ]
+    }
+   },
+   "paired_wrong_accept": {
+    "n": 30,
+    "problems": 30,
+    "units_changed": 1,
+    "reportable": true,
+    "difference_90_minus_100": 0.0333,
+    "ci95": [
+     0.0,
+     0.1
+    ]
+   },
+   "paired_correct_reject": {
+    "n": 133,
+    "problems": 133,
+    "units_changed": 21,
+    "reportable": true,
+    "difference_90_minus_100": -0.1579,
+    "ci95": [
+     -0.2256,
+     -0.0977
+    ]
+   }
+  }
+ },
+ "secondary": {
+  "plus": {
+   "A": {
+    "asserts": 1570,
+    "wrong_asserts": 372,
+    "suites": 162,
+    "broken_suites": 111
+   },
+   "B": {
+    "asserts": 1576,
+    "wrong_asserts": 374,
+    "suites": 163,
+    "broken_suites": 111
+   },
+   "filtered_suites": {
+    "A|correct": {
+     "ACCEPT": 123,
+     "NO_ASSERTS_LEFT": 1,
+     "REJECT": 3
+    },
+    "A|wrong": {
+     "ACCEPT": 11,
+     "REJECT": 24
+    },
+    "B|correct": {
+     "ACCEPT": 124,
+     "NO_ASSERTS_LEFT": 1,
+     "REJECT": 3
+    },
+    "B|wrong": {
+     "ACCEPT": 10,
+     "REJECT": 25
+    }
+   }
+  },
+  "base": {
+   "A": {
+    "asserts": 1570,
+    "wrong_asserts": 372,
+    "suites": 162,
+    "broken_suites": 111
+   },
+   "B": {
+    "asserts": 1576,
+    "wrong_asserts": 374,
+    "suites": 163,
+    "broken_suites": 111
+   },
+   "filtered_suites": {
+    "A|correct": {
+     "ACCEPT": 129,
+     "NO_ASSERTS_LEFT": 1,
+     "REJECT": 2
+    },
+    "A|wrong": {
+     "ACCEPT": 5,
+     "REJECT": 25
+    },
+    "B|correct": {
+     "ACCEPT": 130,
+     "NO_ASSERTS_LEFT": 1,
+     "REJECT": 2
+    },
+    "B|wrong": {
+     "ACCEPT": 4,
+     "REJECT": 26
+    }
+   }
+  }
+ }
+}
