@@ -1,0 +1,77 @@
+{
+ "rounds": [
+  1,
+  2
+ ],
+ "gen_records": 978,
+ "gen_expected": 978,
+ "gen_missing": 0,
+ "gen_unexpected": 0,
+ "gen_duplicates": 0,
+ "wrong_seed": 0,
+ "wrong_options": 0,
+ "wrong_prompt_version": 0,
+ "wrong_model": 0,
+ "wrong_prompt": 0,
+ "request_timeout_s": 1800.0,
+ "max_wall_s": 212.895,
+ "timed_out_calls": 0,
+ "log_infra_errors": 1,
+ "by_kind": {
+  "solution": {
+   "records": 326,
+   "done_reason": {
+    "stop": 326
+   },
+   "empty_reply": 0,
+   "output_tokens_max": 523,
+   "prompt_tokens_max": 470,
+   "model_failure": 0
+  },
+  "tests_a": {
+   "records": 326,
+   "done_reason": {
+    "stop": 325,
+    "length": 1
+   },
+   "empty_reply": 0,
+   "output_tokens_max": 1024,
+   "prompt_tokens_max": 508,
+   "asserts_kept": 3227,
+   "asserts_invalid": 20,
+   "invalid_reasons": {
+    "syntax": 19,
+    "disallowed": 1
+   },
+   "valid_asserts_over_10_dropped": 0,
+   "other_code_lines": 31,
+   "suites_no_verdict": 1,
+   "replies_with_asserts_outside_parsed_block": 0
+  },
+  "tests_b": {
+   "records": 326,
+   "done_reason": {
+    "stop": 324,
+    "length": 2
+   },
+   "empty_reply": 0,
+   "output_tokens_max": 1024,
+   "prompt_tokens_max": 914,
+   "asserts_kept": 3245,
+   "asserts_invalid": 4,
+   "invalid_reasons": {
+    "syntax": 4
+   },
+   "valid_asserts_over_10_dropped": 1,
+   "other_code_lines": 8,
+   "suites_no_verdict": 2,
+   "replies_with_asserts_outside_parsed_block": 0
+  }
+ },
+ "score_records": 1950,
+ "score_duplicates": 0,
+ "score_sandbox_error": 0,
+ "score_missing_code": 0,
+ "units_complete": 326,
+ "units_missing_solution_scores": 0
+}
