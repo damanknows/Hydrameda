@@ -1,0 +1,5 @@
+{"what": "Amendment 4/4a cross-model judging, saved solutions only, no new generation",
+ "code_commit": "c896d3b1c607badf5572d87c84a5089f8eb8ce45", "method_commit": "6b49cf1", "writer_fix_commit": "c896d3b",
+ "models": {"3b": "benchmarks/self_test/run1-round1 (1 round)", "qwen7b": "benchmarks/self_test/qwen7b-run1 (2 rounds)", "deepseek": "benchmarks/self_test/deepseek-run1 (1 round, Amendment 5)"},
+ "workers": 4, "sandbox_records": 815, "infrastructure_notes": {"WRONG_INTERFACE": 1},
+ "note": "first run saved all 815 records then failed writing inputs.json; rerun reused them (run.log)"}

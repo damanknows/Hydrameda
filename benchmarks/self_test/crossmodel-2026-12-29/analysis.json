@@ -1,0 +1,1372 @@
+{
+ "infrastructure_notes": {
+  "WRONG_INTERFACE": 1
+ },
+ "models": {
+  "3b": {
+   "agreement_on_wrong_answer": {
+    "agreed_value_differs_from_canonical": 115,
+    "canonical_out_of_domain": 10,
+    "correct_solutions_rejected_only_on_wrong_agreed_values": 5,
+    "kept_inputs": 4202,
+    "wrong_solutions_accepted_with_a_wrong_agreed_value": 5
+   },
+   "base": {
+    "A": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.6183,
+       0.7737
+      ],
+      "denominator": 132,
+      "numerator": 92,
+      "problems_in_denominator": 132,
+      "rate": 0.697,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 40,
+      "NO_VERDICT": 1,
+      "REJECT": 92
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 3,
+      "REJECT": 27
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.0,
+       0.2222
+      ],
+      "denominator": 30,
+      "numerator": 3,
+      "problems_in_denominator": 30,
+      "rate": 0.1,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.0,
+       0.2222
+      ],
+      "denominator": 30,
+      "numerator": 3,
+      "problems_in_denominator": 30,
+      "rate": 0.1,
+      "reportable": true
+     }
+    },
+    "B": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.5714,
+       0.7348
+      ],
+      "denominator": 133,
+      "numerator": 87,
+      "problems_in_denominator": 133,
+      "rate": 0.6541,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 46,
+      "REJECT": 87
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 1,
+      "REJECT": 29
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.0,
+       0.1111
+      ],
+      "denominator": 30,
+      "numerator": 1,
+      "problems_in_denominator": 30,
+      "rate": 0.0333,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.0,
+       0.1111
+      ],
+      "denominator": 30,
+      "numerator": 1,
+      "problems_in_denominator": 30,
+      "rate": 0.0333,
+      "reportable": true
+     }
+    },
+    "X": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.0153,
+       0.0866
+      ],
+      "denominator": 128,
+      "numerator": 6,
+      "problems_in_denominator": 128,
+      "rate": 0.0469,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 122,
+      "NOT_SURE": 5,
+      "REJECT": 6
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 13,
+      "NOT_SURE": 3,
+      "REJECT": 14
+     },
+     "wrong_accept_rate": {
+      "ci95": null,
+      "denominator": 27,
+      "numerator": 13,
+      "problems_in_denominator": 27,
+      "rate": null,
+      "reportable": false
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.25,
+       0.6154
+      ],
+      "denominator": 30,
+      "numerator": 13,
+      "problems_in_denominator": 30,
+      "rate": 0.4333,
+      "reportable": true
+     }
+    },
+    "X_round": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.0153,
+       0.0866
+      ],
+      "denominator": 128,
+      "numerator": 6,
+      "problems_in_denominator": 128,
+      "rate": 0.0469,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 122,
+      "NOT_SURE": 5,
+      "REJECT": 6
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 13,
+      "NOT_SURE": 3,
+      "REJECT": 14
+     },
+     "wrong_accept_rate": {
+      "ci95": null,
+      "denominator": 27,
+      "numerator": 13,
+      "problems_in_denominator": 27,
+      "rate": null,
+      "reportable": false
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.25,
+       0.6154
+      ],
+      "denominator": 30,
+      "numerator": 13,
+      "problems_in_denominator": 30,
+      "rate": 0.4333,
+      "reportable": true
+     }
+    },
+    "paired_X_minus_A_correct": {
+     "accept_difference": 0.6457,
+     "ci95": [
+      0.5591,
+      0.7323
+     ],
+     "n": 127,
+     "problems": 127,
+     "reportable": true
+    },
+    "paired_X_minus_A_wrong": {
+     "accept_difference": null,
+     "ci95": null,
+     "n": 27,
+     "problems": 27,
+     "reportable": false
+    },
+    "paired_X_minus_B_correct": {
+     "accept_difference": 0.6172,
+     "ci95": [
+      0.5312,
+      0.7031
+     ],
+     "n": 128,
+     "problems": 128,
+     "reportable": true
+    },
+    "paired_X_minus_B_wrong": {
+     "accept_difference": null,
+     "ci95": null,
+     "n": 27,
+     "problems": 27,
+     "reportable": false
+    }
+   },
+   "judges": [
+    "qwen7b",
+    "deepseek"
+   ],
+   "kept_inputs": {
+    "median": 27,
+    "total": 4202,
+    "units": 163,
+    "units_with_ge3": 155
+   },
+   "plus": {
+    "A": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.6202,
+       0.7786
+      ],
+      "denominator": 127,
+      "numerator": 89,
+      "problems_in_denominator": 127,
+      "rate": 0.7008,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 38,
+      "NO_VERDICT": 1,
+      "REJECT": 89
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 5,
+      "REJECT": 30
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.0323,
+       0.2703
+      ],
+      "denominator": 35,
+      "numerator": 5,
+      "problems_in_denominator": 35,
+      "rate": 0.1429,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.0323,
+       0.2703
+      ],
+      "denominator": 35,
+      "numerator": 5,
+      "problems_in_denominator": 35,
+      "rate": 0.1429,
+      "reportable": true
+     }
+    },
+    "B": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.5714,
+       0.7372
+      ],
+      "denominator": 128,
+      "numerator": 84,
+      "problems_in_denominator": 128,
+      "rate": 0.6562,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 44,
+      "REJECT": 84
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 3,
+      "REJECT": 32
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.0,
+       0.1923
+      ],
+      "denominator": 35,
+      "numerator": 3,
+      "problems_in_denominator": 35,
+      "rate": 0.0857,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.0,
+       0.1923
+      ],
+      "denominator": 35,
+      "numerator": 3,
+      "problems_in_denominator": 35,
+      "rate": 0.0857,
+      "reportable": true
+     }
+    },
+    "X": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.0159,
+       0.0902
+      ],
+      "denominator": 123,
+      "numerator": 6,
+      "problems_in_denominator": 123,
+      "rate": 0.0488,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 117,
+      "NOT_SURE": 5,
+      "REJECT": 6
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 18,
+      "NOT_SURE": 3,
+      "REJECT": 14
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.3871,
+       0.7333
+      ],
+      "denominator": 32,
+      "numerator": 18,
+      "problems_in_denominator": 32,
+      "rate": 0.5625,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.3438,
+       0.6829
+      ],
+      "denominator": 35,
+      "numerator": 18,
+      "problems_in_denominator": 35,
+      "rate": 0.5143,
+      "reportable": true
+     }
+    },
+    "X_round": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.0159,
+       0.0902
+      ],
+      "denominator": 123,
+      "numerator": 6,
+      "problems_in_denominator": 123,
+      "rate": 0.0488,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 117,
+      "NOT_SURE": 5,
+      "REJECT": 6
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 18,
+      "NOT_SURE": 3,
+      "REJECT": 14
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.3871,
+       0.7333
+      ],
+      "denominator": 32,
+      "numerator": 18,
+      "problems_in_denominator": 32,
+      "rate": 0.5625,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.3438,
+       0.6829
+      ],
+      "denominator": 35,
+      "numerator": 18,
+      "problems_in_denominator": 35,
+      "rate": 0.5143,
+      "reportable": true
+     }
+    },
+    "paired_X_minus_A_correct": {
+     "accept_difference": 0.6475,
+     "ci95": [
+      0.5574,
+      0.7377
+     ],
+     "n": 122,
+     "problems": 122,
+     "reportable": true
+    },
+    "paired_X_minus_A_wrong": {
+     "accept_difference": 0.4062,
+     "ci95": [
+      0.1875,
+      0.625
+     ],
+     "n": 32,
+     "problems": 32,
+     "reportable": true
+    },
+    "paired_X_minus_B_correct": {
+     "accept_difference": 0.6179,
+     "ci95": [
+      0.5285,
+      0.7073
+     ],
+     "n": 123,
+     "problems": 123,
+     "reportable": true
+    },
+    "paired_X_minus_B_wrong": {
+     "accept_difference": 0.4688,
+     "ci95": [
+      0.3125,
+      0.6562
+     ],
+     "n": 32,
+     "problems": 32,
+     "reportable": true
+    }
+   },
+   "units": 163
+  },
+  "deepseek": {
+   "agreement_on_wrong_answer": {
+    "agreed_value_differs_from_canonical": 72,
+    "canonical_out_of_domain": 5,
+    "correct_solutions_rejected_only_on_wrong_agreed_values": 1,
+    "kept_inputs": 4274,
+    "wrong_solutions_accepted_with_a_wrong_agreed_value": 4
+   },
+   "base": {
+    "A": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.6967,
+       0.8487
+      ],
+      "denominator": 117,
+      "numerator": 91,
+      "problems_in_denominator": 117,
+      "rate": 0.7778,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 26,
+      "NO_VERDICT": 1,
+      "REJECT": 91
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 2,
+      "REJECT": 43
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.0,
+       0.1143
+      ],
+      "denominator": 45,
+      "numerator": 2,
+      "problems_in_denominator": 45,
+      "rate": 0.0444,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.0,
+       0.1143
+      ],
+      "denominator": 45,
+      "numerator": 2,
+      "problems_in_denominator": 45,
+      "rate": 0.0444,
+      "reportable": true
+     }
+    },
+    "B": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.6518,
+       0.8142
+      ],
+      "denominator": 117,
+      "numerator": 86,
+      "problems_in_denominator": 117,
+      "rate": 0.735,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 31,
+      "NO_VERDICT": 1,
+      "REJECT": 86
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 1,
+      "REJECT": 44
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.0,
+       0.075
+      ],
+      "denominator": 45,
+      "numerator": 1,
+      "problems_in_denominator": 45,
+      "rate": 0.0222,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.0,
+       0.075
+      ],
+      "denominator": 45,
+      "numerator": 1,
+      "problems_in_denominator": 45,
+      "rate": 0.0222,
+      "reportable": true
+     }
+    },
+    "X": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.0263,
+       0.12
+      ],
+      "denominator": 115,
+      "numerator": 8,
+      "problems_in_denominator": 115,
+      "rate": 0.0696,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 107,
+      "NOT_SURE": 3,
+      "REJECT": 8
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 12,
+      "NOT_SURE": 3,
+      "REJECT": 30
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.15,
+       0.4286
+      ],
+      "denominator": 42,
+      "numerator": 12,
+      "problems_in_denominator": 42,
+      "rate": 0.2857,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.1395,
+       0.4
+      ],
+      "denominator": 45,
+      "numerator": 12,
+      "problems_in_denominator": 45,
+      "rate": 0.2667,
+      "reportable": true
+     }
+    },
+    "X_round": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.0189,
+       0.1083
+      ],
+      "denominator": 115,
+      "numerator": 7,
+      "problems_in_denominator": 115,
+      "rate": 0.0609,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 108,
+      "NOT_SURE": 3,
+      "REJECT": 7
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 12,
+      "NOT_SURE": 3,
+      "REJECT": 30
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.15,
+       0.4286
+      ],
+      "denominator": 42,
+      "numerator": 12,
+      "problems_in_denominator": 42,
+      "rate": 0.2857,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.1395,
+       0.4
+      ],
+      "denominator": 45,
+      "numerator": 12,
+      "problems_in_denominator": 45,
+      "rate": 0.2667,
+      "reportable": true
+     }
+    },
+    "paired_X_minus_A_correct": {
+     "accept_difference": 0.7018,
+     "ci95": [
+      0.5965,
+      0.7982
+     ],
+     "n": 114,
+     "problems": 114,
+     "reportable": true
+    },
+    "paired_X_minus_A_wrong": {
+     "accept_difference": 0.2381,
+     "ci95": [
+      0.0714,
+      0.4048
+     ],
+     "n": 42,
+     "problems": 42,
+     "reportable": true
+    },
+    "paired_X_minus_B_correct": {
+     "accept_difference": 0.6754,
+     "ci95": [
+      0.5877,
+      0.7632
+     ],
+     "n": 114,
+     "problems": 114,
+     "reportable": true
+    },
+    "paired_X_minus_B_wrong": {
+     "accept_difference": 0.2619,
+     "ci95": [
+      0.119,
+      0.4048
+     ],
+     "n": 42,
+     "problems": 42,
+     "reportable": true
+    }
+   },
+   "judges": [
+    "3b",
+    "qwen7b"
+   ],
+   "kept_inputs": {
+    "median": 27,
+    "total": 4274,
+    "units": 163,
+    "units_with_ge3": 157
+   },
+   "plus": {
+    "A": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.708,
+       0.8621
+      ],
+      "denominator": 109,
+      "numerator": 86,
+      "problems_in_denominator": 109,
+      "rate": 0.789,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 23,
+      "NO_VERDICT": 1,
+      "REJECT": 86
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 5,
+      "REJECT": 48
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.0204,
+       0.1818
+      ],
+      "denominator": 53,
+      "numerator": 5,
+      "problems_in_denominator": 53,
+      "rate": 0.0943,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.0204,
+       0.1818
+      ],
+      "denominator": 53,
+      "numerator": 5,
+      "problems_in_denominator": 53,
+      "rate": 0.0943,
+      "reportable": true
+     }
+    },
+    "B": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.6571,
+       0.823
+      ],
+      "denominator": 109,
+      "numerator": 81,
+      "problems_in_denominator": 109,
+      "rate": 0.7431,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 28,
+      "NO_VERDICT": 1,
+      "REJECT": 81
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 4,
+      "REJECT": 49
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.0172,
+       0.1538
+      ],
+      "denominator": 53,
+      "numerator": 4,
+      "problems_in_denominator": 53,
+      "rate": 0.0755,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.0172,
+       0.1538
+      ],
+      "denominator": 53,
+      "numerator": 4,
+      "problems_in_denominator": 53,
+      "rate": 0.0755,
+      "reportable": true
+     }
+    },
+    "X": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.0,
+       0.0636
+      ],
+      "denominator": 107,
+      "numerator": 3,
+      "problems_in_denominator": 107,
+      "rate": 0.028,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 104,
+      "NOT_SURE": 3,
+      "REJECT": 3
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 15,
+      "NOT_SURE": 3,
+      "REJECT": 35
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.1765,
+       0.4314
+      ],
+      "denominator": 50,
+      "numerator": 15,
+      "problems_in_denominator": 50,
+      "rate": 0.3,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.1636,
+       0.4091
+      ],
+      "denominator": 53,
+      "numerator": 15,
+      "problems_in_denominator": 53,
+      "rate": 0.283,
+      "reportable": true
+     }
+    },
+    "X_round": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.0,
+       0.0485
+      ],
+      "denominator": 107,
+      "numerator": 2,
+      "problems_in_denominator": 107,
+      "rate": 0.0187,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 105,
+      "NOT_SURE": 3,
+      "REJECT": 2
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 15,
+      "NOT_SURE": 3,
+      "REJECT": 35
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.1765,
+       0.4314
+      ],
+      "denominator": 50,
+      "numerator": 15,
+      "problems_in_denominator": 50,
+      "rate": 0.3,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.1636,
+       0.4091
+      ],
+      "denominator": 53,
+      "numerator": 15,
+      "problems_in_denominator": 53,
+      "rate": 0.283,
+      "reportable": true
+     }
+    },
+    "paired_X_minus_A_correct": {
+     "accept_difference": 0.7547,
+     "ci95": [
+      0.6604,
+      0.8396
+     ],
+     "n": 106,
+     "problems": 106,
+     "reportable": true
+    },
+    "paired_X_minus_A_wrong": {
+     "accept_difference": 0.2,
+     "ci95": [
+      0.04,
+      0.36
+     ],
+     "n": 50,
+     "problems": 50,
+     "reportable": true
+    },
+    "paired_X_minus_B_correct": {
+     "accept_difference": 0.7264,
+     "ci95": [
+      0.6415,
+      0.8113
+     ],
+     "n": 106,
+     "problems": 106,
+     "reportable": true
+    },
+    "paired_X_minus_B_wrong": {
+     "accept_difference": 0.22,
+     "ci95": [
+      0.08,
+      0.36
+     ],
+     "n": 50,
+     "problems": 50,
+     "reportable": true
+    }
+   },
+   "units": 163
+  },
+  "qwen7b": {
+   "agreement_on_wrong_answer": {
+    "agreed_value_differs_from_canonical": 156,
+    "canonical_out_of_domain": 18,
+    "correct_solutions_rejected_only_on_wrong_agreed_values": 9,
+    "kept_inputs": 6628,
+    "wrong_solutions_accepted_with_a_wrong_agreed_value": 9
+   },
+   "base": {
+    "A": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.4747,
+       0.6198
+      ],
+      "denominator": 281,
+      "numerator": 154,
+      "problems_in_denominator": 148,
+      "rate": 0.548,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 127,
+      "NO_VERDICT": 1,
+      "REJECT": 154
+     },
+     "verdicts_wrong": {
+      "REJECT": 44
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "denominator": 44,
+      "numerator": 0,
+      "problems_in_denominator": 29,
+      "rate": 0.0,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "denominator": 44,
+      "numerator": 0,
+      "problems_in_denominator": 29,
+      "rate": 0.0,
+      "reportable": true
+     }
+    },
+    "B": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.4667,
+       0.6113
+      ],
+      "denominator": 280,
+      "numerator": 151,
+      "problems_in_denominator": 148,
+      "rate": 0.5393,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 129,
+      "NO_VERDICT": 2,
+      "REJECT": 151
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 1,
+      "REJECT": 43
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.0,
+       0.0789
+      ],
+      "denominator": 44,
+      "numerator": 1,
+      "problems_in_denominator": 29,
+      "rate": 0.0227,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.0,
+       0.0789
+      ],
+      "denominator": 44,
+      "numerator": 1,
+      "problems_in_denominator": 29,
+      "rate": 0.0227,
+      "reportable": true
+     }
+    },
+    "X": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.0185,
+       0.0912
+      ],
+      "denominator": 270,
+      "numerator": 14,
+      "problems_in_denominator": 141,
+      "rate": 0.0519,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 256,
+      "NOT_SURE": 12,
+      "REJECT": 14
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 19,
+      "NOT_SURE": 6,
+      "REJECT": 19
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.3143,
+       0.6786
+      ],
+      "denominator": 38,
+      "numerator": 19,
+      "problems_in_denominator": 25,
+      "rate": 0.5,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.2593,
+       0.6047
+      ],
+      "denominator": 44,
+      "numerator": 19,
+      "problems_in_denominator": 29,
+      "rate": 0.4318,
+      "reportable": true
+     }
+    },
+    "X_round": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.0185,
+       0.0912
+      ],
+      "denominator": 270,
+      "numerator": 14,
+      "problems_in_denominator": 141,
+      "rate": 0.0519,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 256,
+      "NOT_SURE": 12,
+      "REJECT": 14
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 19,
+      "NOT_SURE": 6,
+      "REJECT": 19
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.3143,
+       0.6786
+      ],
+      "denominator": 38,
+      "numerator": 19,
+      "problems_in_denominator": 25,
+      "rate": 0.5,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.2593,
+       0.6047
+      ],
+      "denominator": 44,
+      "numerator": 19,
+      "problems_in_denominator": 29,
+      "rate": 0.4318,
+      "reportable": true
+     }
+    },
+    "paired_X_minus_A_correct": {
+     "accept_difference": 0.5093,
+     "ci95": [
+      0.4275,
+      0.5896
+     ],
+     "n": 269,
+     "problems": 141,
+     "reportable": true
+    },
+    "paired_X_minus_A_wrong": {
+     "accept_difference": 0.5,
+     "ci95": [
+      0.3171,
+      0.675
+     ],
+     "n": 38,
+     "problems": 25,
+     "reportable": true
+    },
+    "paired_X_minus_B_correct": {
+     "accept_difference": 0.4925,
+     "ci95": [
+      0.4052,
+      0.5809
+     ],
+     "n": 268,
+     "problems": 141,
+     "reportable": true
+    },
+    "paired_X_minus_B_wrong": {
+     "accept_difference": 0.4737,
+     "ci95": [
+      0.2895,
+      0.6486
+     ],
+     "n": 38,
+     "problems": 25,
+     "reportable": true
+    }
+   },
+   "judges": [
+    "3b",
+    "deepseek"
+   ],
+   "kept_inputs": {
+    "median": 22,
+    "total": 6628,
+    "units": 326,
+    "units_with_ge3": 308
+   },
+   "plus": {
+    "A": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.4676,
+       0.6169
+      ],
+      "denominator": 267,
+      "numerator": 145,
+      "problems_in_denominator": 142,
+      "rate": 0.5431,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 122,
+      "NO_VERDICT": 1,
+      "REJECT": 145
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 5,
+      "REJECT": 53
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.0159,
+       0.1818
+      ],
+      "denominator": 58,
+      "numerator": 5,
+      "problems_in_denominator": 37,
+      "rate": 0.0862,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.0159,
+       0.1818
+      ],
+      "denominator": 58,
+      "numerator": 5,
+      "problems_in_denominator": 37,
+      "rate": 0.0862,
+      "reportable": true
+     }
+    },
+    "B": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.4598,
+       0.6089
+      ],
+      "denominator": 266,
+      "numerator": 142,
+      "problems_in_denominator": 142,
+      "rate": 0.5338,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 124,
+      "NO_VERDICT": 2,
+      "REJECT": 142
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 6,
+      "REJECT": 52
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.0164,
+       0.2143
+      ],
+      "denominator": 58,
+      "numerator": 6,
+      "problems_in_denominator": 37,
+      "rate": 0.1034,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.0164,
+       0.2143
+      ],
+      "denominator": 58,
+      "numerator": 6,
+      "problems_in_denominator": 37,
+      "rate": 0.1034,
+      "reportable": true
+     }
+    },
+    "X": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.0117,
+       0.08
+      ],
+      "denominator": 257,
+      "numerator": 11,
+      "problems_in_denominator": 136,
+      "rate": 0.0428,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 246,
+      "NOT_SURE": 11,
+      "REJECT": 11
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 29,
+      "NOT_SURE": 7,
+      "REJECT": 22
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.4048,
+       0.7288
+      ],
+      "denominator": 51,
+      "numerator": 29,
+      "problems_in_denominator": 33,
+      "rate": 0.5686,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.3443,
+       0.6545
+      ],
+      "denominator": 58,
+      "numerator": 29,
+      "problems_in_denominator": 37,
+      "rate": 0.5,
+      "reportable": true
+     }
+    },
+    "X_round": {
+     "correct_reject_rate": {
+      "ci95": [
+       0.0117,
+       0.08
+      ],
+      "denominator": 257,
+      "numerator": 11,
+      "problems_in_denominator": 136,
+      "rate": 0.0428,
+      "reportable": true
+     },
+     "verdicts_correct": {
+      "ACCEPT": 246,
+      "NOT_SURE": 11,
+      "REJECT": 11
+     },
+     "verdicts_wrong": {
+      "ACCEPT": 29,
+      "NOT_SURE": 7,
+      "REJECT": 22
+     },
+     "wrong_accept_rate": {
+      "ci95": [
+       0.4048,
+       0.7288
+      ],
+      "denominator": 51,
+      "numerator": 29,
+      "problems_in_denominator": 33,
+      "rate": 0.5686,
+      "reportable": true
+     },
+     "wrong_accept_rate_incl_not_sure": {
+      "ci95": [
+       0.3443,
+       0.6545
+      ],
+      "denominator": 58,
+      "numerator": 29,
+      "problems_in_denominator": 37,
+      "rate": 0.5,
+      "reportable": true
+     }
+    },
+    "paired_X_minus_A_correct": {
+     "accept_difference": 0.5156,
+     "ci95": [
+      0.4325,
+      0.5977
+     ],
+     "n": 256,
+     "problems": 136,
+     "reportable": true
+    },
+    "paired_X_minus_A_wrong": {
+     "accept_difference": 0.4706,
+     "ci95": [
+      0.2941,
+      0.6346
+     ],
+     "n": 51,
+     "problems": 33,
+     "reportable": true
+    },
+    "paired_X_minus_B_correct": {
+     "accept_difference": 0.498,
+     "ci95": [
+      0.4096,
+      0.5833
+     ],
+     "n": 255,
+     "problems": 136,
+     "reportable": true
+    },
+    "paired_X_minus_B_wrong": {
+     "accept_difference": 0.451,
+     "ci95": [
+      0.25,
+      0.6296
+     ],
+     "n": 51,
+     "problems": 33,
+     "reportable": true
+    }
+   },
+   "units": 326
+  }
+ }
+}

@@ -1,0 +1,301 @@
+{
+ "units": 163,
+ "problems": 163,
+ "rounds": [
+  1
+ ],
+ "model_failure": 0,
+ "model_failure_reasons": {},
+ "grounds": {
+  "plus": {
+   "solutions": {
+    "correct": 110,
+    "wrong": 53
+   },
+   "A": {
+    "wrong_verdicts": {
+     "ACCEPT": 5,
+     "REJECT": 48
+    },
+    "correct_verdicts": {
+     "ACCEPT": 23,
+     "NO_VERDICT": 1,
+     "REJECT": 86
+    },
+    "wrong_accept_rate": {
+     "numerator": 5,
+     "denominator": 53,
+     "problems_in_denominator": 53,
+     "reportable": true,
+     "rate": 0.0943,
+     "ci95": [
+      0.0204,
+      0.1818
+     ]
+    },
+    "wrong_accept_rate_incl_no_verdict": {
+     "numerator": 5,
+     "denominator": 53,
+     "problems_in_denominator": 53,
+     "reportable": true,
+     "rate": 0.0943,
+     "ci95": [
+      0.0204,
+      0.1818
+     ]
+    },
+    "false_reject_rate": {
+     "numerator": 86,
+     "denominator": 109,
+     "problems_in_denominator": 109,
+     "reportable": true,
+     "rate": 0.789,
+     "ci95": [
+      0.708,
+      0.8621
+     ]
+    },
+    "wrong_share_of_accepted": {
+     "numerator": 5,
+     "denominator": 28,
+     "problems_in_denominator": 28,
+     "reportable": false,
+     "rate": null,
+     "ci95": null
+    },
+    "wrong_accepts_split": {
+     "tests_valid_missed_bug": 4,
+     "tests_themselves_wrong": 1
+    },
+    "suite_valid_on_canonical": {
+     "FAIL": 124,
+     "PASS": 38,
+     "not_run": 1
+    }
+   },
+   "B": {
+    "wrong_verdicts": {
+     "ACCEPT": 4,
+     "REJECT": 49
+    },
+    "correct_verdicts": {
+     "ACCEPT": 28,
+     "NO_VERDICT": 1,
+     "REJECT": 81
+    },
+    "wrong_accept_rate": {
+     "numerator": 4,
+     "denominator": 53,
+     "problems_in_denominator": 53,
+     "reportable": true,
+     "rate": 0.0755,
+     "ci95": [
+      0.0172,
+      0.1538
+     ]
+    },
+    "wrong_accept_rate_incl_no_verdict": {
+     "numerator": 4,
+     "denominator": 53,
+     "problems_in_denominator": 53,
+     "reportable": true,
+     "rate": 0.0755,
+     "ci95": [
+      0.0172,
+      0.1538
+     ]
+    },
+    "false_reject_rate": {
+     "numerator": 81,
+     "denominator": 109,
+     "problems_in_denominator": 109,
+     "reportable": true,
+     "rate": 0.7431,
+     "ci95": [
+      0.6571,
+      0.823
+     ]
+    },
+    "wrong_share_of_accepted": {
+     "numerator": 4,
+     "denominator": 32,
+     "problems_in_denominator": 32,
+     "reportable": true,
+     "rate": 0.125,
+     "ci95": [
+      0.0286,
+      0.25
+     ]
+    },
+    "wrong_accepts_split": {
+     "tests_valid_missed_bug": 2,
+     "tests_themselves_wrong": 2
+    },
+    "suite_valid_on_canonical": {
+     "FAIL": 124,
+     "PASS": 38,
+     "not_run": 1
+    }
+   },
+   "paired_A_vs_B": {
+    "n": 53,
+    "problems": 53,
+    "both_accept": 2,
+    "both_reject": 46,
+    "only_a_accepts": 3,
+    "only_b_accepts": 2,
+    "reportable": true,
+    "difference_b_minus_a": -0.0189,
+    "ci95": [
+     -0.1053,
+     0.0615
+    ]
+   }
+  },
+  "base": {
+   "solutions": {
+    "correct": 118,
+    "wrong": 45
+   },
+   "A": {
+    "wrong_verdicts": {
+     "ACCEPT": 2,
+     "REJECT": 43
+    },
+    "correct_verdicts": {
+     "ACCEPT": 26,
+     "NO_VERDICT": 1,
+     "REJECT": 91
+    },
+    "wrong_accept_rate": {
+     "numerator": 2,
+     "denominator": 45,
+     "problems_in_denominator": 45,
+     "reportable": true,
+     "rate": 0.0444,
+     "ci95": [
+      0.0,
+      0.1143
+     ]
+    },
+    "wrong_accept_rate_incl_no_verdict": {
+     "numerator": 2,
+     "denominator": 45,
+     "problems_in_denominator": 45,
+     "reportable": true,
+     "rate": 0.0444,
+     "ci95": [
+      0.0,
+      0.1143
+     ]
+    },
+    "false_reject_rate": {
+     "numerator": 91,
+     "denominator": 117,
+     "problems_in_denominator": 117,
+     "reportable": true,
+     "rate": 0.7778,
+     "ci95": [
+      0.6967,
+      0.8487
+     ]
+    },
+    "wrong_share_of_accepted": {
+     "numerator": 2,
+     "denominator": 28,
+     "problems_in_denominator": 28,
+     "reportable": false,
+     "rate": null,
+     "ci95": null
+    },
+    "wrong_accepts_split": {
+     "tests_valid_missed_bug": 1,
+     "tests_themselves_wrong": 1
+    },
+    "suite_valid_on_canonical": {
+     "FAIL": 124,
+     "PASS": 38,
+     "not_run": 1
+    }
+   },
+   "B": {
+    "wrong_verdicts": {
+     "ACCEPT": 1,
+     "REJECT": 44
+    },
+    "correct_verdicts": {
+     "ACCEPT": 31,
+     "NO_VERDICT": 1,
+     "REJECT": 86
+    },
+    "wrong_accept_rate": {
+     "numerator": 1,
+     "denominator": 45,
+     "problems_in_denominator": 45,
+     "reportable": true,
+     "rate": 0.0222,
+     "ci95": [
+      0.0,
+      0.075
+     ]
+    },
+    "wrong_accept_rate_incl_no_verdict": {
+     "numerator": 1,
+     "denominator": 45,
+     "problems_in_denominator": 45,
+     "reportable": true,
+     "rate": 0.0222,
+     "ci95": [
+      0.0,
+      0.075
+     ]
+    },
+    "false_reject_rate": {
+     "numerator": 86,
+     "denominator": 117,
+     "problems_in_denominator": 117,
+     "reportable": true,
+     "rate": 0.735,
+     "ci95": [
+      0.6518,
+      0.8142
+     ]
+    },
+    "wrong_share_of_accepted": {
+     "numerator": 1,
+     "denominator": 32,
+     "problems_in_denominator": 32,
+     "reportable": true,
+     "rate": 0.0312,
+     "ci95": [
+      0.0,
+      0.1053
+     ]
+    },
+    "wrong_accepts_split": {
+     "tests_valid_missed_bug": 0,
+     "tests_themselves_wrong": 1
+    },
+    "suite_valid_on_canonical": {
+     "FAIL": 124,
+     "PASS": 38,
+     "not_run": 1
+    }
+   },
+   "paired_A_vs_B": {
+    "n": 45,
+    "problems": 45,
+    "both_accept": 0,
+    "both_reject": 42,
+    "only_a_accepts": 2,
+    "only_b_accepts": 1,
+    "reportable": true,
+    "difference_b_minus_a": -0.0222,
+    "ci95": [
+     -0.1026,
+     0.0513
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,224 @@
+{
+ "planned_B_90_vs_100": {
+  "plus": {
+   "suite": "B",
+   "ground": "plus",
+   "mark_90": {
+    "wrong_accept_rate": {
+     "numerator": 10,
+     "denominator": 53,
+     "problems_in_denominator": 53,
+     "reportable": true,
+     "rate": 0.1887,
+     "ci95": [
+      0.0889,
+      0.3036
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 68,
+     "denominator": 109,
+     "problems_in_denominator": 109,
+     "reportable": true,
+     "rate": 0.6239,
+     "ci95": [
+      0.531,
+      0.7143
+     ]
+    }
+   },
+   "mark_100": {
+    "wrong_accept_rate": {
+     "numerator": 4,
+     "denominator": 53,
+     "problems_in_denominator": 53,
+     "reportable": true,
+     "rate": 0.0755,
+     "ci95": [
+      0.0172,
+      0.1538
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 81,
+     "denominator": 109,
+     "problems_in_denominator": 109,
+     "reportable": true,
+     "rate": 0.7431,
+     "ci95": [
+      0.6571,
+      0.823
+     ]
+    }
+   },
+   "paired_wrong_accept": {
+    "n": 53,
+    "problems": 53,
+    "units_changed": 6,
+    "reportable": true,
+    "difference_90_minus_100": 0.1132,
+    "ci95": [
+     0.0377,
+     0.2075
+    ]
+   },
+   "paired_correct_reject": {
+    "n": 109,
+    "problems": 109,
+    "units_changed": 13,
+    "reportable": true,
+    "difference_90_minus_100": -0.1193,
+    "ci95": [
+     -0.1835,
+     -0.0642
+    ]
+   }
+  },
+  "base": {
+   "suite": "B",
+   "ground": "base",
+   "mark_90": {
+    "wrong_accept_rate": {
+     "numerator": 6,
+     "denominator": 45,
+     "problems_in_denominator": 45,
+     "reportable": true,
+     "rate": 0.1333,
+     "ci95": [
+      0.0426,
+      0.2439
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 72,
+     "denominator": 117,
+     "problems_in_denominator": 117,
+     "reportable": true,
+     "rate": 0.6154,
+     "ci95": [
+      0.5273,
+      0.7034
+     ]
+    }
+   },
+   "mark_100": {
+    "wrong_accept_rate": {
+     "numerator": 1,
+     "denominator": 45,
+     "problems_in_denominator": 45,
+     "reportable": true,
+     "rate": 0.0222,
+     "ci95": [
+      0.0,
+      0.075
+     ]
+    },
+    "correct_reject_rate": {
+     "numerator": 86,
+     "denominator": 117,
+     "problems_in_denominator": 117,
+     "reportable": true,
+     "rate": 0.735,
+     "ci95": [
+      0.6518,
+      0.8142
+     ]
+    }
+   },
+   "paired_wrong_accept": {
+    "n": 45,
+    "problems": 45,
+    "units_changed": 5,
+    "reportable": true,
+    "difference_90_minus_100": 0.1111,
+    "ci95": [
+     0.0222,
+     0.2
+    ]
+   },
+   "paired_correct_reject": {
+    "n": 117,
+    "problems": 117,
+    "units_changed": 14,
+    "reportable": true,
+    "difference_90_minus_100": -0.1197,
+    "ci95": [
+     -0.1795,
+     -0.0684
+    ]
+   }
+  }
+ },
+ "secondary": {
+  "plus": {
+   "A": {
+    "asserts": 1603,
+    "wrong_asserts": 487,
+    "suites": 162,
+    "broken_suites": 124
+   },
+   "B": {
+    "asserts": 1602,
+    "wrong_asserts": 494,
+    "suites": 162,
+    "broken_suites": 124
+   },
+   "filtered_suites": {
+    "A|correct": {
+     "ACCEPT": 106,
+     "NO_ASSERTS_LEFT": 2,
+     "REJECT": 1
+    },
+    "A|wrong": {
+     "ACCEPT": 16,
+     "REJECT": 37
+    },
+    "B|correct": {
+     "ACCEPT": 107,
+     "NO_ASSERTS_LEFT": 1,
+     "REJECT": 1
+    },
+    "B|wrong": {
+     "ACCEPT": 16,
+     "NO_ASSERTS_LEFT": 2,
+     "REJECT": 35
+    }
+   }
+  },
+  "base": {
+   "A": {
+    "asserts": 1603,
+    "wrong_asserts": 487,
+    "suites": 162,
+    "broken_suites": 124
+   },
+   "B": {
+    "asserts": 1602,
+    "wrong_asserts": 494,
+    "suites": 162,
+    "broken_suites": 124
+   },
+   "filtered_suites": {
+    "A|correct": {
+     "ACCEPT": 113,
+     "NO_ASSERTS_LEFT": 2,
+     "REJECT": 2
+    },
+    "A|wrong": {
+     "ACCEPT": 9,
+     "REJECT": 36
+    },
+    "B|correct": {
+     "ACCEPT": 115,
+     "NO_ASSERTS_LEFT": 1,
+     "REJECT": 1
+    },
+    "B|wrong": {
+     "ACCEPT": 8,
+     "NO_ASSERTS_LEFT": 2,
+     "REJECT": 35
+    }
+   }
+  }
+ }
+}
