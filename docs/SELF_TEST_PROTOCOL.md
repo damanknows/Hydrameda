@@ -423,7 +423,7 @@ two models' unpaired rates were already known (3B report; `dfd76de`), so it is e
 Model age (DeepSeek-Coder 6.7B is older than Qwen2.5-Coder) and the shared Qwen family of the other two
 models remain stated limitations.
 
-## Amendment 6 (2026-12-29 23:40 IST, before any Granite call on a study problem)
+## Amendment 6 (2026-12-29 23:37 IST, before any Granite call on a study problem)
 
 **Added late: IBM Granite, to test another model family.** Granite is added after every other self-test
 result had been seen: the 3B, Qwen 7B and DeepSeek own-test rates, the 90%-vs-100% test and the
