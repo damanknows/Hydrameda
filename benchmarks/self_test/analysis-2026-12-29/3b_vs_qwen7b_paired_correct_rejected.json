@@ -1,0 +1,51 @@
+{
+ "x": "benchmarks/self_test/run1-round1",
+ "y": "benchmarks/self_test/qwen7b-run1",
+ "y_round": null,
+ "result": {
+  "plus": {
+   "A": {
+    "problems": 121,
+    "mean_x": 0.6942,
+    "mean_y": 0.5289,
+    "difference_y_minus_x": -0.1653,
+    "ci95": [
+     -0.2521,
+     -0.0826
+    ]
+   },
+   "B": {
+    "problems": 122,
+    "mean_x": 0.6475,
+    "mean_y": 0.5205,
+    "difference_y_minus_x": -0.127,
+    "ci95": [
+     -0.2172,
+     -0.0369
+    ]
+   }
+  },
+  "base": {
+   "A": {
+    "problems": 126,
+    "mean_x": 0.6905,
+    "mean_y": 0.5476,
+    "difference_y_minus_x": -0.1429,
+    "ci95": [
+     -0.2262,
+     -0.0556
+    ]
+   },
+   "B": {
+    "problems": 127,
+    "mean_x": 0.6457,
+    "mean_y": 0.5433,
+    "difference_y_minus_x": -0.1024,
+    "ci95": [
+     -0.1929,
+     -0.0157
+    ]
+   }
+  }
+ }
+}

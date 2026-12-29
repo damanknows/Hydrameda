@@ -713,3 +713,21 @@ def test_trusted_runner_proxy_rebuilds_arguments_per_call(tmp_path: Path) -> Non
     finally:
         proxy.close()
     assert arg == [1, 2]  # the caller's object is never shared with the child
+
+
+def test_paired_models_reject_share_and_difference() -> None:
+    from evaluation.self_test import paired_models as pm
+
+    def u(t: str, rnd: int, plus: str, a: str) -> dict:
+        return {"task_id": t, "round": rnd, "model_failure": False, "plus": plus, "A": a}
+
+    x = [u("H/0", 1, "PASS", "REJECT"), u("H/1", 1, "PASS", "ACCEPT"), u("H/2", 1, "FAIL", "REJECT")]
+    y = [u("H/0", 1, "PASS", "ACCEPT"), u("H/0", 2, "PASS", "REJECT"), u("H/1", 1, "PASS", "ACCEPT"),
+         u("H/3", 1, "PASS", "REJECT")]
+    px, py = pm.per_problem_reject_share(x, "A", "plus"), pm.per_problem_reject_share(y, "A", "plus")
+    assert px == {"H/0": 1.0, "H/1": 0.0}
+    assert py == {"H/0": 0.5, "H/1": 0.0, "H/3": 1.0}
+    assert pm.per_problem_reject_share(y, "A", "plus", rnd=1)["H/0"] == 0.0
+    r = pm.paired_difference(px, py, n_boot=200)
+    assert r["problems"] == 2 and r["difference_y_minus_x"] == -0.25
+    assert r["ci95"][0] <= -0.25 <= r["ci95"][1]
