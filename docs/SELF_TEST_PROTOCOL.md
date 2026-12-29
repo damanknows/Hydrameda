@@ -284,3 +284,69 @@ Amendment 2 is commit `a8cc106` at 21:16:29 IST and the seed change is `0e6a1a6`
 commit `61a7d07` at 21:57:17 IST. The Qwen 7B run started at 21:57:36 IST from `61a7d07` (its manifest),
 so both amendments were committed before any Qwen 7B experiment data existed. Only the headings' times
 were wrong; nothing else is changed.
+
+## Amendment 4: cross-model judging (written 2026-12-29, while DeepSeek round 1 runs)
+
+**State when written.** DeepSeek is generating round 1. No DeepSeek accept, reject or correctness figure
+has been computed, and no cross-model figure of any kind exists. The 3B and Qwen 7B own-test rates are
+already known (3B report; Qwen 7B planned analysis, `dfd76de`). This method was designed after seeing
+those, so it is not blind to them. It uses saved data only: **no new generation**, prompts, parser,
+seeds and scoring rules unchanged, and it runs only after DeepSeek passes its integrity check.
+
+**Question.** Does agreement between the other models judge a solution better than its own tests?
+
+**Method, for a solution from model M** (3B, Qwen 7B or DeepSeek). Only the other two models are used.
+
+1. **Inputs.** Take every assert the frozen parser kept from the other two models' tests A and B, in
+   suites that got a verdict, all rounds, for the same problem. From each, take every call to the entry
+   point whose positional arguments and keyword values are all Python literals. Only the arguments are
+   used; the asserts' expected values, comparisons and the rest of each assert are ignored. Inputs are
+   de-duplicated per problem by the canonical form below.
+2. **Expected value.** Run every saved solution of the other two models for that problem (all rounds,
+   MODEL_FAILURE solutions excluded) on the input. A solution *runs* on an input if it returns a value
+   within the time limit; one that raises, times out or returns a non-literal does not run there. **Keep
+   the input only if at least one solution from each of the two models runs, and every solution that
+   runs gives the same output.** That output is the expected value.
+3. **Verdict.** With **at least 3 kept inputs**: ACCEPT if M's solution runs on every kept input and
+   gives the expected value on each; otherwise REJECT (raising or timing out counts as a mismatch).
+   With fewer than 3 kept inputs: **NOT SURE**.
+4. **Same output.** Return values only, compared by a canonical form: the repr of the value, with dict
+   items and set elements sorted by their own canonical form, so types count (`1`, `1.0` and `True`
+   differ) and floats must match exactly. **Sensitivity analysis** (planned, not primary): floats rounded
+   to 9 decimal places before comparing.
+5. **No official tests or answers are used in the method.** The candidate module is the official prompt
+   (signature and docstring) plus the solution, as for the own tests. Official tests and canonical
+   solutions are used only to score the method.
+
+**Execution.** The trusted HumanEval runner, unchanged, in the no-network sandbox. A trusted `check()`
+calls the solution on up to 10 inputs per container and reports short hashes of each output's canonical
+form through the runner's failure detail, the same channel as the existing assert audit
+(`asserts.probe_source`). The solution runs in the child process and only literal values come back.
+Limits are the runner's defaults (10 s per call), with 150 s per container. Infrastructure errors are
+retried up to 3 times and never counted as a pass or a fail. The run is niced; it never pauses or
+interrupts a generation run.
+
+**Analysis, per model separately** (never pooled; 3B has 1 round, the others 2):
+
+* Units: M's solutions with a HumanEval+ verdict (primary ground truth), not MODEL_FAILURE. HumanEval is
+  secondary.
+* For the cross-model verdict and for M's own tests A and B, on the same units:
+  - wrong accepted, `ACCEPT / (ACCEPT + REJECT)` among wrong solutions;
+  - correct rejected, `REJECT / (ACCEPT + REJECT)` among correct solutions;
+  - NOT SURE counts (NO_VERDICT for own tests), and the wrong-accept rate with NOT SURE in the
+    denominator.
+* Paired differences, cross-model minus own A and cross-model minus own B, on units where both give a
+  verdict.
+* 95% intervals by problem-cluster bootstrap (10,000 resamples, seed 20261227), with the same reporting
+  gate (30 in the denominator, from 20 problems; else counts only).
+* **Agreement on a wrong answer:** among kept inputs, how often the agreed value differs from the
+  HumanEval+ canonical solution's output on that input. Inputs where the canonical raises or times out
+  are reported separately as out of domain. Also: how many cross-model ACCEPTs of wrong solutions rest
+  on such an input, and how many REJECTs of correct solutions rest on a wrongly agreed value.
+* **Related mistakes:** 3B and Qwen 7B are from the same family (Qwen2.5-Coder). When DeepSeek is judged,
+  both judges are Qwen models, whose mistakes may be correlated, so their agreement may be a weaker
+  check. This is stated beside every DeepSeek figure. Agreement on a wrong answer is also reported
+  separately for each judging pair.
+
+**Reporting.** Results are reported whatever they show, in `docs/SELF_TEST_MODEL_COMPARISON.md` and the
+committed outputs, including the number of kept inputs per problem and every infrastructure error.
