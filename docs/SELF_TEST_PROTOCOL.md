@@ -350,3 +350,29 @@ interrupts a generation run.
 
 **Reporting.** Results are reported whatever they show, in `docs/SELF_TEST_MODEL_COMPARISON.md` and the
 committed outputs, including the number of kept inputs per problem and every infrastructure error.
+
+### Amendment 4a (2026-12-29, before any cross-model run; no cross-model result had been seen)
+
+The cross-model judging has not been run on any study data. Only synthetic fixtures and one toy problem
+have been scored. Two changes to how outputs are compared, made before any run:
+
+* **Canonical form made unambiguous** (`evaluation/self_test/crossmodel.py`, `CANON_SRC`). It is now the
+  repr of a nested `(type name, payload)` tuple tree. Dict items and set/frozenset elements are sorted by
+  their own canonical form, so key order and set iteration order (which changes with `PYTHONHASHSEED`)
+  do not matter at any depth. Lists and tuples keep their order, and container types stay distinct.
+  The first version already sorted dicts and sets, but joined strings with `,` and `:`, so an unusual
+  string inside a value could in principle make two different values look the same.
+* **Fresh input per call, twice over.** The trusted runner already re-sends `repr(args)` for every call,
+  and the child rebuilds the arguments with `literal_eval` (`evaluation/humaneval_runner.py:85`,
+  `evaluation/humaneval_child.py:49-50`). Every solution also runs in its own container. The trusted
+  `check()` now also passes `copy.deepcopy` of each input. A solution that changes its argument cannot
+  affect a later call or another solution.
+
+Tests (synthetic data only, in `tests/test_self_test.py`):
+`test_crossmodel_canon_ignores_dict_and_set_order_at_any_depth`,
+`test_crossmodel_canon_stable_across_hash_seeds` (PYTHONHASHSEED 0, 1, 2, 42 and 12345: same hash under
+every seed, while plain set order did change), `test_crossmodel_each_call_gets_a_fresh_input` and
+`test_trusted_runner_proxy_rebuilds_arguments_per_call`.
+
+**The cross-model result will be reported whatever it shows**: favourable, unfavourable or null,
+including every NOT SURE, infrastructure error and agreement on a wrong answer.

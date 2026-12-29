@@ -47,17 +47,26 @@ def sandbox_scorer(code: str, suite: dict[str, Any]) -> ScoreResult:
     return score_code(code, suite, LIMITS)
 
 # Canonical form of a value (also embedded in the trusted check()). r=True rounds floats to 9 places.
+#
+# The form is the repr of a nested tuple tree ("type name", payload). Dict items and set/frozenset elements
+# are sorted by their own canonical string, so key order and set iteration order (which depends on
+# PYTHONHASHSEED) do not matter at any depth; lists and tuples keep their order. Strings inside values are
+# repr()-quoted inside the tree, so no separator inside a value can make two different values collide.
 CANON_SRC = '''
-def _canon(v, r=False):
+def _tree(v, r):
     if isinstance(v, float):
-        return "float:" + repr(round(v, 9) if r else v)
+        return ("float", repr(round(v, 9) if r else v))
     if isinstance(v, dict):
-        return "dict:{" + ",".join(sorted(_canon(k, r) + ":" + _canon(x, r) for k, x in v.items())) + "}"
+        return ("dict", tuple(sorted((_canon(k, r), _canon(x, r)) for k, x in v.items())))
     if isinstance(v, (set, frozenset)):
-        return type(v).__name__ + ":{" + ",".join(sorted(_canon(x, r) for x in v)) + "}"
+        return (type(v).__name__, tuple(sorted(_canon(x, r) for x in v)))
     if isinstance(v, (list, tuple)):
-        return type(v).__name__ + ":[" + ",".join(_canon(x, r) for x in v) + "]"
-    return type(v).__name__ + ":" + repr(v)
+        return (type(v).__name__, tuple(_tree(x, r) for x in v))
+    return (type(v).__name__, repr(v))
+
+
+def _canon(v, r=False):
+    return repr(_tree(v, r))
 '''
 _ns: dict[str, Any] = {}
 exec(CANON_SRC, _ns)  # noqa: S102 - our own source
@@ -117,6 +126,7 @@ def probe_source(inputs: list[tuple[tuple[Any, ...], dict[str, Any]]]) -> str:
     """Trusted check(): call the candidate on each input, raise the output hashes (exact, rounded).
     Tokens: '<h_exact>/<h_round>' ran; 'E' raised or non-literal; 'T' timed out; '-' not attempted."""
     return CANON_SRC + f'''
+import copy
 import hashlib
 
 
@@ -128,7 +138,9 @@ def check(candidate):
     out = []
     for args, kwargs in {inputs!r}:
         try:
-            v = candidate(*args, **kwargs)
+            # Fresh copy per call. The trusted runner also re-sends repr(args) for every call and the child
+            # rebuilds them with literal_eval, so a solution never sees an object another call used.
+            v = candidate(*copy.deepcopy(args), **copy.deepcopy(kwargs))
             out.append(_h(_canon(v)) + "/" + _h(_canon(v, True)))
         except Exception as e:
             msg = str(e)

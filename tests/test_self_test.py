@@ -642,3 +642,74 @@ def test_crossmodel_expected_values_and_verdict() -> None:
     assert cm.verdict(dict(v), {"a": "aa"}) == "NOT_SURE"
     one_judge_missing = {("J1", "T"): [dict(v)]}
     assert cm.expected_values("T", ["J1", "J2"], ib, one_judge_missing) == {}
+
+
+def test_crossmodel_canon_ignores_dict_and_set_order_at_any_depth() -> None:
+    from evaluation.self_test import crossmodel as cm
+
+    a = {"x": 1, "y": [1, {"p": {3, 1, 2}, "q": frozenset({"b", "a"})}], 5: {"k": (1, 2)}}
+    b = {5: {"k": (1, 2)}, "y": [1, {"q": frozenset({"a", "b"}), "p": {2, 3, 1}}], "x": 1}
+    assert cm.canon(a) == cm.canon(b) and cm.h(cm.canon(a)) == cm.h(cm.canon(b))
+    assert cm.canon({frozenset({1, 2}), frozenset({3})}) == cm.canon({frozenset({3}), frozenset({2, 1})})
+    # order still matters for sequences, and container types are kept apart
+    assert cm.canon([1, 2]) != cm.canon([2, 1])
+    assert cm.canon((1, 2)) != cm.canon((2, 1))
+    assert cm.canon([1, 2]) != cm.canon((1, 2))
+    assert cm.canon({1, 2}) != cm.canon(frozenset({1, 2}))
+    assert cm.canon([[1, 2], {"a": [3, 4]}]) != cm.canon([[1, 2], {"a": [4, 3]}])
+    # separators inside strings cannot make different values collide
+    assert cm.canon({"a": "b", "c": "d"}) != cm.canon({"a": "b', 'c': 'd"})
+    assert cm.canon({"a,b"}) != cm.canon({"a", "b"})
+    # the rounded form only relaxes floats
+    assert cm.canon(0.1 + 0.2, True) == cm.canon(0.3, True) and cm.canon(0.1 + 0.2) != cm.canon(0.3)
+
+
+def test_crossmodel_canon_stable_across_hash_seeds() -> None:
+    import subprocess
+    import sys
+
+    code = ("import sys; sys.path.insert(0, '.')\n"
+            "from evaluation.self_test import crossmodel as cm\n"
+            "v = {'s': {f'w{i}' for i in range(60)}, 'f': frozenset(f'z{i}' for i in range(40)),"
+            " 'n': [{f'k{i}': {f'v{i}', f'u{i}'} for i in range(20)}]}\n"
+            "print(cm.h(cm.canon(v)), repr(v['s']))")
+    outs = []
+    for seed in ("0", "1", "2", "42", "12345"):
+        env = {"PYTHONHASHSEED": seed, "PATH": "/usr/bin:/bin", "HYDRAMEDA_ROOT": "."}
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, check=True)
+        outs.append(r.stdout.split(" ", 1))
+    assert len({o[0] for o in outs}) == 1  # same hash under every seed
+    assert len({o[1] for o in outs}) > 1   # while plain set iteration order did change (test is meaningful)
+
+
+def test_crossmodel_each_call_gets_a_fresh_input() -> None:
+    import copy
+
+    from evaluation.self_test import crossmodel as cm
+
+    mutating = "def f(xs, d=None):\n    xs.append(0)\n    if d is not None:\n        d['seen'] = 1\n    return len(xs)\n"
+    inputs = [(([1, 2],), {"d": {}}), (([1, 2],), {"d": {}}), (([1, 2, 3],), {})]
+    before = copy.deepcopy(inputs)
+    prob = {"prompt": "", "entry_point": "f"}
+    # the fake scorer passes objects straight to the function (no runner copy): check()'s deepcopy alone
+    toks, _ = cm.run_on_inputs(mutating, prob, inputs + inputs, _fake_scorer)
+    assert toks[0] == toks[1] == toks[3] == toks[4] and toks[0].split("/")[0] == cm.h(cm.canon(3))
+    assert toks[2].split("/")[0] == cm.h(cm.canon(4))
+    assert inputs == before  # the host's inputs are never touched
+    # another solution run afterwards sees the original inputs
+    toks2, _ = cm.run_on_inputs("def f(xs, d=None):\n    return sum(xs)\n", prob, inputs, _fake_scorer)
+    assert [t.split("/")[0] for t in toks2] == [cm.h(cm.canon(3)), cm.h(cm.canon(3)), cm.h(cm.canon(6))]
+
+
+def test_trusted_runner_proxy_rebuilds_arguments_per_call(tmp_path: Path) -> None:
+    from evaluation import humaneval_runner as hr
+
+    cand = tmp_path / "candidate.py"
+    cand.write_text("def f(xs):\n    xs.append(0)\n    return len(xs)\n", encoding="utf-8")
+    arg = [1, 2]
+    proxy = hr._Proxy("f", str(cand), 10.0, 20.0)
+    try:
+        assert [proxy(arg) for _ in range(3)] == [3, 3, 3]  # child gets a new list each call
+    finally:
+        proxy.close()
+    assert arg == [1, 2]  # the caller's object is never shared with the child
