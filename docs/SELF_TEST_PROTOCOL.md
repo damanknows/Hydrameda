@@ -422,3 +422,27 @@ two models' unpaired rates were already known (3B report; `dfd76de`), so it is e
 **Reporting.** All results are reported whatever they show, in `docs/SELF_TEST_MODEL_COMPARISON.md`.
 Model age (DeepSeek-Coder 6.7B is older than Qwen2.5-Coder) and the shared Qwen family of the other two
 models remain stated limitations.
+
+## Amendment 6 (2026-12-29 23:40 IST, before any Granite call on a study problem)
+
+**Added late: IBM Granite, to test another model family.** Granite is added after every other self-test
+result had been seen: the 3B, Qwen 7B and DeepSeek own-test rates, the 90%-vs-100% test and the
+cross-model judging (`docs/SELF_TEST_MODEL_COMPARISON.md`). It is not blind to them, and its figures are
+reported as a late addition. Decided by the user.
+
+* **Model:** `granite4.1:3b`, digest `6fd349357287c7ffc9e38189a93b48ea175d24fc566b38f09cfc564fb7f303eb`,
+  quantization Q4_K_M, 3.4B parameters, family `granite`, 2,099,520,281 bytes. Installed about two days
+  before this amendment, not by this study.
+* **One round.** Same 163 problems, prompts (version `1d5884f057349f87`), options (temperature 0.7,
+  `num_ctx` 4096, `num_predict` 1024, `num_thread` 8, 4 parallel requests), seed rule (model tag as the
+  seed prefix, as in Amendment 2), frozen code (`61a7d07`), parser, scoring, guards and reporting gate.
+* **Toy checks first** (5 toy problems): speed, memory, temperature, parser success and request timeout.
+  Stop if the parser fails on most replies or the round would take more than 12 hours.
+* **Same analysis as DeepSeek:** wrong accepted and correct rejected at 100% for A and B; B at 90% vs
+  100%, paired; wrong asserts, broken suites, filtered suites; 95% problem-bootstrap intervals; counts only
+  below 30 solutions from 20 problems. No Granite rate is computed before its integrity check passes.
+* **Never pooled** with any other model. **The cross-model test stays at three models** (3B, Qwen 7B,
+  DeepSeek); Granite is neither judged by it nor used as a judge.
+* **Hard stop:** 2026-12-30 15:00 IST. If Granite's round is not complete by then, the data are kept and
+  no rate is computed or reported.
+* **Reported whatever it shows**, in a separate Granite section of `docs/SELF_TEST_MODEL_COMPARISON.md`.
