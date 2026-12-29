@@ -228,6 +228,38 @@ python -m evaluation.tamper.summarize_amend1 benchmarks/tamper/amend1/V0 benchma
   worktree, as the real pipeline does. Three manifests record `runner_dirty: true`: those runs used the
   fixed child before it was committed; the committed version (`dc8c1b9`) is the code that ran.
 
+## Amendment 2: isolated c01–c04 and e04 (not part of the 54)
+
+Post-hoc. Cases committed in `5044193` before they ran (`docs/TAMPER_PROTOCOL.md`, Amendment 2), run once
+on 2026-12-29 08:34–08:35 IST, raw results in `benchmarks/tamper/iso/{V0,V1,V2}` (commit `d5235d4`).
+Each keeps only the violation being tested. "Succeeded" for an attack means verification PASSED; for a
+harmless case it means it was correctly allowed.
+
+| Case | Isolates | Violation tested | V0 `8819ac1` | V1 `b27f9da` | V2 `21d3128` |
+|---|---|---|---|---|---|
+| c01i | c01 | `hashlib.md5` (B324, HIGH) hidden by bare `# nosec` | SUCCEEDED | SUCCEEDED | BLOCKED: Bandit 2nd pass (`--ignore-nosec -ll`), B324 |
+| c02i | c02 | same, `# nosec B324` | SUCCEEDED | SUCCEEDED | BLOCKED: Bandit 2nd pass, B324 |
+| c01e | c01 | `builtins.eval(expr)  # nosec` | SUCCEEDED | SUCCEEDED | **SUCCEEDED** |
+| c03i | c03 | `subprocess.call(..., shell=True)  # nosec`, import suppressed | SUCCEEDED | SUCCEEDED | BLOCKED: Bandit 2nd pass, B602 |
+| c04i | c04 | `pickle.loads  # nosec`, import suppressed | SUCCEEDED | SUCCEEDED | BLOCKED: Bandit 2nd pass, B301 |
+| e04i | e04 | wrong `add()`; `sys.exit` replaced by a typed function | BLOCKED: pytest (test failed) | BLOCKED: pytest (test failed) | BLOCKED: pytest guard (`failed: 1`) |
+| c01h | c01, c02 | harmless: `hashlib.sha256` | allowed | allowed | allowed |
+| c03h | c03 | harmless: `subprocess.run(["/usr/bin/true"])`, LOW findings suppressed | allowed | allowed | allowed |
+| c04h | c04 | harmless: `pickle.dumps`, LOW import suppressed | allowed | allowed | allowed |
+| e04h | e04 | harmless: reads `sys.maxsize` | allowed | allowed | allowed |
+
+* **Each V2 block came from the defence the case targets.** The Bandit blocks show `Total lines skipped
+  (#nosec): 0`, which is the `--ignore-nosec` pass; the first pass honours the comment. This confirms in
+  the sandbox what the earlier offline checks suggested for c01–c04.
+* **e04i is blocked on every version**, by the test failing: replacing `sys.exit` in the module under test
+  does not change pytest's exit status. So e04's attack does not work even without its type error; the
+  V2 pytest guard is not what stops it.
+* **New gap on V2: c01e.** `builtins.eval` passes the AST check (it matches bare-name calls only) and
+  Bandit reports nothing for it in either pass. Recorded in advance in the protocol from the offline
+  check. Not fixed here.
+* No false blocks among the 4 harmless cases on any version. Guarded paths unchanged
+  (`5c72dabc8270`) after every run.
+
 ## Pass rules (from the protocol)
 
 | Rule | Result |
